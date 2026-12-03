@@ -48,18 +48,21 @@ async function acquireCommons(query,index,preferVideo=true){
   const data=await response.json();
   return Object.values(data.query?.pages??[]).map(page=>({page,info:page.imageinfo?.[0],meta:page.imageinfo?.[0]?.extmetadata??{}})).filter(x=>x.info?.url);
  };
- const approved=x=>{
-  const license=String(x.meta.LicenseShortName?.value??"").replace(/<[^>]+>/g,"").trim();
-  return /^(CC0|Public domain|PD|CC BY(?:-SA)?(?: 1\.[0-9]| 2\.[0-9]| 3\.[0-9]| 4\.[0-9])?)$/i.test(license);
- };
- let results=await search((preferVideo?"filetype:video ":"")+query);
- let selected=results.find(x=>approved(x)&&String(x.info.mime??"").startsWith("video/"));
- if(!selected&&!preferVideo){selected=results.find(x=>approved(x)&&String(x.info.mime??"").startsWith("image/"));}
- if(!selected&&preferVideo){
-  results=await search(query);
-  selected=results.find(x=>approved(x)&&String(x.info.mime??"").startsWith("image/"));
- }
- if(!selected)return null;
+ const licenseName=x=>String(x.meta.LicenseShortName?.value??"").replace(/<[^>]+>/g,"").replace(/\s+International$/i,"").trim();
+ const approved=x=>/^(CC0|Public domain|PD|CC BY(?:-SA)?(?: 1\.[0-9]| 2\.[0-9]| 3\.[0-9]| 4\.[0-9])?)$/i.test(licenseName(x));
+ // Search the director's exact phrase first, then progressively simpler subject phrases.
+ const clean=query.replace(/\b(archival|archive|footage|video|cinematic|wide|1970s|1970|first|early|modern|full length)\b/gi," ").replace(/\s+/g," ").trim();
+ const queries=[...new Set([query,clean,clean.split(" ").filter(w=>w.length>3).slice(-3).join(" "), "Airbus aircraft airport"].filter(Boolean))];
+ let selected=null;
+ for(const q of queries){
+  let results=await search((preferVideo?"filetype:video ":"")+q);
+  selected=results.find(x=>approved(x)&&String(x.info.mime??"").startsWith("video/"));
+  if(!selected){
+   results=await search(q);
+   selected=results.find(x=>approved(x)&&String(x.info.mime??"").startsWith("image/"));
+  }
+  if(selected)break;
+ } if(!selected)return null;
  const ext=extname(new URL(selected.info.url).pathname)|| (String(selected.info.mime).startsWith("video/")?".webm":".jpg");
  const name="commons-"+index+ext;
  const path=resolve("public/assets",name);
@@ -67,7 +70,7 @@ async function acquireCommons(query,index,preferVideo=true){
  if(!download.ok)throw new Error("Wikimedia asset download failed: HTTP "+download.status);
  await mkdir("public/assets",{recursive:true});
  await writeFile(path,Buffer.from(await download.arrayBuffer()));
- const license=String(selected.meta.LicenseShortName?.value??"License not identified").replace(/<[^>]+>/g,"").trim();
+ const license=licenseName(selected)||"License not identified";
  const artist=String(selected.meta.Artist?.value??"").replace(/<[^>]+>/g,"").trim();
  return {path,publicPath:"/assets/"+name,asset:{assetId:"commons-"+index,source:"Wikimedia Commons",sourceUrl:"https://commons.wikimedia.org/wiki/"+encodeURIComponent(selected.page.title.replace(/ /g,"_")),creator:artist,licenseReference:license+" — "+String(selected.meta.LicenseUrl?.value??"https://commons.wikimedia.org/wiki/Commons:Licensing"),localPath:path,publicPath:"/assets/"+name,mimeType:selected.info.mime}};
 }
