@@ -39,8 +39,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
-      - run: npm ci
+      - run: npm install
       - run: npm test
   unpack-zip:
     if: ${{ inputs.telegram_zip_file_id != '' }}
@@ -152,7 +151,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg espeak-ng
       - name: Install project dependencies
-        run: npm ci
+        run: npm install
       - name: Run project tests
         run: npm test
       - name: Prepare scenes, media, narration, and soundtrack from director package
