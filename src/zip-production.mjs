@@ -107,6 +107,8 @@ for(let i=0;i<scenes.length;i++){
  const match=listed.find(a=>String(first(a.assetId,a.id,a.name,a.filename))===String(assetRef)) ??
   listed.find(a=>String(first(a.sceneId,a.scene_id))===id) ?? listed[i] ?? curatedVisuals[id];
  let media=match?await localizeAsset(match,root,i):null;
+ const curated=curatedVisuals[id];
+ if(!media&&curated)media=await localizeAsset({url:curated.url},root,i);
  if(!media&&s.visual?.src)media=await localizeAsset({src:s.visual.src},root,i);
  if(!media&&visualQuery){
   const commons=await acquireCommons(visualQuery,i,true);
@@ -125,7 +127,7 @@ for(let i=0;i<scenes.length;i++){
  const visual={kind,src:media.publicPath,title:s.visual?.title??s.title??"",subtitle:s.visual?.subtitle??s.subtitle??"",eyebrow:s.visual?.eyebrow??s.eyebrow??""};
  const audio=[{src:spoken.publicPath,volume:1,fadeInSeconds:.08,fadeOutSeconds:.15}];
  renderScenes.push({id,durationSeconds:duration,visual,motion:s.motion??{enter:"rise-fade",scaleFrom:1.04},transition:s.transition??{kind:"fade",durationFrames:12},style:s.style??{},captions:arr(s.captions).length?s.captions:cuesFromNarration(narration,duration),audio});
- assets.push({assetId:"scene-media-"+id,source:String(first(match?.source,"ZIP asset manifest")),sourceUrl:String(first(match?.sourceUrl,match?.url,"user-supplied ZIP asset")),licenseReference:String(first(match?.licenseReference,match?.license,"User-supplied asset; verify rights before publication")),localPath:media.path,publicPath:media.publicPath});
+ assets.push({assetId:"scene-media-"+id,source:String(first(curated?.source,match?.source,"ZIP asset manifest")),sourceUrl:String(first(curated?.sourceUrl,match?.sourceUrl,match?.url,"user-supplied ZIP asset")),licenseReference:String(first(curated?.licenseReference,match?.licenseReference,match?.license,"User-supplied asset; verify rights before publication")),localPath:media.path,publicPath:media.publicPath});
  assets.push({assetId:"voice-"+id,source:"Local espeak-ng TTS",sourceUrl:"https://github.com/espeak-ng/espeak-ng",licenseReference:"Review installed voice/data licensing before publication",localPath:spoken.path,publicPath:spoken.publicPath});
 }
 const durationSeconds=renderScenes.reduce((n,s)=>n+s.durationSeconds,0);
