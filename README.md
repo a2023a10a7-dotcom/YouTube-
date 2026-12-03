@@ -24,3 +24,9 @@ Blueprint-driven Remotion supports video/image/graphic visuals, title styling, c
 - The demo render is a technical sample, not a finished documentary.
 
 See [production workflow](docs/PRODUCTION-AGENT.md), [Director's Blueprint](docs/DIRECTOR-BLUEPRINT.md), [asset acquisition](docs/ASSET-ACQUISITION.md), and [QA](docs/DIRECTOR-BLUEPRINT.md).
+
+## YouTube Agent Skill layer
+
+The project-local 11-skill pack is available under `.agents/skills/`. The documentary agent routes script, packaging, edit-list, Shorts, SEO, chapters, planning, comments, virality, retention, and audit tasks through these specialist skills. Their outputs feed the existing Director/Remotion workflow; they do not replace video rendering or publish automatically. See [AGENTS.md](AGENTS.md) and [skill integration guide](docs/YOUTUBE-SKILLS-INTEGRATION.md).
+
+ZIP intake, validation, local skill execution, and rendering are designed to use the supplied files and local deterministic tools without calling OpenAI.
