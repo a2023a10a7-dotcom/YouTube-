@@ -1,0 +1,37 @@
+name: Validate YouTube Agent Skills
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "AGENTS.md"
+      - ".agents/skills/**"
+      - "docs/YOUTUBE-SKILLS-INTEGRATION.md"
+      - ".github/workflows/youtube-skills-check.yml"
+
+jobs:
+  validate-skills:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Verify all 11 skill definitions and six local tools
+        run: |
+          set -euo pipefail
+          skills="yt-script yt-package yt-edit yt-comment yt-plan yt-viral yt-retention yt-shorts yt-seo yt-chapters yt-audit"
+          for skill in $skills; do
+            test -s ".agents/skills/$skill/SKILL.md"
+            grep -q "^name: $skill$" ".agents/skills/$skill/SKILL.md"
+          done
+          python -m py_compile \
+            .agents/skills/yt-script/hookscore.py \
+            .agents/skills/yt-package/title.py \
+            .agents/skills/yt-edit/deadair.py \
+            .agents/skills/yt-chapters/chapters.py \
+            .agents/skills/yt-retention/retention.py \
+            .agents/skills/yt-viral/swipe.py
+          python .agents/skills/yt-script/hookscore.py --hook "Why did this forgotten machine change the course of history?"
+          python .agents/skills/yt-package/title.py --title "The 11-Minute Decision That Changed History" --thumb "ONE DECISION"
