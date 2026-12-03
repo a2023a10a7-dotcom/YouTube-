@@ -81,8 +81,15 @@ jobs:
               missing = sorted(required - found.keys())
               if missing:
                   raise SystemExit("ZIP missing required files: " + ", ".join(missing))
-              for name, info in found.items():
-                  target = out / name
+              # Extract every validated package entry (including media files), not only metadata.
+              for info in infos:
+                  name = info.filename.replace("\\\\", "/")
+                  if info.is_dir():
+                      continue
+                  target = (out / name).resolve()
+                  if out not in target.parents:
+                      raise SystemExit(f"Unsafe ZIP path rejected: {name}")
+                  target.parent.mkdir(parents=True, exist_ok=True)
                   with z.open(info) as src, target.open("wb") as dst:
                       while chunk := src.read(1024 * 1024):
                           dst.write(chunk)
@@ -108,7 +115,7 @@ jobs:
           JOB_STATUS: ${{ job.status }}
         run: |
           if [ "$JOB_STATUS" = "success" ]; then
-            MESSAGE="تم فك ضغط ZIP بنجاح والتحقق من الملفات الستة، بما فيها director_blueprint.json وasset_manifest.json. حُفظت الملفات كـ Artifact باسم michkatt-unpacked-documentary-package. لم يتم استدعاء OpenAI."
+            MESSAGE="تم التحقق من ZIP وحفظ ملفات المخرج والوسائط. انتقلت الحزمة الآن إلى مرحلة تجهيز المشاهد والرندر وفحص MP4؛ سأرسل الفيديو هنا بعد اجتياز الفحص."
           else
             MESSAGE="فشل فك ضغط ZIP أو التحقق منه. افتح سجل GitHub Actions لمعرفة الملف أو السبب."
           fi
