@@ -7,11 +7,26 @@ import {generateAmbientScore} from "./ambient-score.mjs";
 const exists=async p=>{try{await access(p);return true}catch{return false}};
 const first=(...xs)=>xs.find(x=>x!==undefined&&x!==null&&x!=="");
 const arr=x=>Array.isArray(x)?x:[];
+async function fetchWithRetry(url,options={},attempts=4){
+ let last;
+ for(let attempt=0;attempt<attempts;attempt++){
+  try{
+   const response=await fetch(url,{...options,headers:{"User-Agent":"MichkattDocumentaryBot/1.0 (documentary media acquisition; contact: project repository)",...(options.headers??{})}});
+   if(response.ok)return response;
+   last=new Error("Asset download failed ("+response.status+"): "+url);
+   if(response.status!==429&&response.status<500)throw last;
+   const retryAfter=Number(response.headers.get("retry-after"));
+   const delay=Number.isFinite(retryAfter)&&retryAfter>0?Math.min(retryAfter*1000,15000):1500*Math.pow(2,attempt);
+   await new Promise(resolve=>setTimeout(resolve,delay));
+  }catch(error){last=error;if(attempt===attempts-1)throw last;}
+ }
+ throw last??new Error("Asset download failed: "+url);
+}
 async function localizeAsset(asset,root,index){
  const raw=first(asset.localPath,asset.path,asset.file,asset.filename,asset.src,asset.url,asset.downloadUrl,asset.download_url);
  if(!raw)return null;
  if(/^https?:\/\//i.test(String(raw))){
-  const res=await fetch(raw);if(!res.ok)throw new Error("Asset download failed ("+res.status+"): "+raw);
+  const res=await fetchWithRetry(raw);
   const ext=extname(new URL(raw).pathname)||".mp4";
   const name="asset-"+index+ext;const path=resolve("public/assets",name);
   await mkdir("public/assets",{recursive:true});await writeFile(path,Buffer.from(await res.arrayBuffer()));
@@ -66,8 +81,7 @@ async function acquireCommons(query,index,preferVideo=true){
  const ext=extname(new URL(selected.info.url).pathname)|| (String(selected.info.mime).startsWith("video/")?".webm":".jpg");
  const name="commons-"+index+ext;
  const path=resolve("public/assets",name);
- const download=await fetch(selected.info.url,{headers:{"User-Agent":"MichkattDocumentaryBot/1.0 (documentary media acquisition)"}});
- if(!download.ok)throw new Error("Wikimedia asset download failed: HTTP "+download.status);
+ const download=await fetchWithRetry(selected.info.url);
  await mkdir("public/assets",{recursive:true});
  await writeFile(path,Buffer.from(await download.arrayBuffer()));
  const license=licenseName(selected)||"License not identified";
@@ -105,10 +119,11 @@ for(let i=0;i<scenes.length;i++){
  if(!Number.isFinite(duration)||duration<2||duration>180)throw new Error("Invalid duration for scene "+id);
  const assetRef=first(s.assetId,s.asset_id,s.visual?.assetId,s.visual?.asset_id,s.asset);
  const match=listed.find(a=>String(first(a.assetId,a.id,a.name,a.filename))===String(assetRef)) ??
-  listed.find(a=>String(first(a.sceneId,a.scene_id))===id) ?? listed[i] ?? curatedVisuals[id];
- let media=match?await localizeAsset(match,root,i):null;
+  listed.find(a=>String(first(a.sceneId,a.scene_id))===id) ?? listed[i];
  const curated=curatedVisuals[id];
- if(!media&&curated)media=await localizeAsset({url:curated.url},root,i);
+ let media=null;
+ if(match){try{media=await localizeAsset(match,root,i);}catch(error){console.warn("Manifest asset unavailable for "+id+": "+error.message);}}
+ if(!media&&curated){try{media=await localizeAsset({url:curated.url},root,i);}catch(error){console.warn("Curated asset unavailable for "+id+"; trying Commons fallback: "+error.message);}}
  if(!media&&s.visual?.src)media=await localizeAsset({src:s.visual.src},root,i);
  if(!media&&visualQuery){
   const commons=await acquireCommons(visualQuery,i,true);
