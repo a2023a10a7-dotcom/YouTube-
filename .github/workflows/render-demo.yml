@@ -41,6 +41,7 @@ jobs:
           node-version: 20
       - run: npm install
       - run: npm test
+      - run: node --check src/zip-production.mjs
   unpack-zip:
     if: ${{ inputs.telegram_zip_file_id != '' }}
     runs-on: ubuntu-latest
@@ -154,6 +155,8 @@ jobs:
         run: npm install
       - name: Run project tests
         run: npm test
+      - name: Check ZIP production adapter syntax
+        run: node --check src/zip-production.mjs
       - name: Prepare scenes, media, narration, and soundtrack from director package
         env:
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
