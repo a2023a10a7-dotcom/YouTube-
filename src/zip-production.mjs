@@ -86,7 +86,7 @@ const curatedVisuals={
  "08":{url:"https://upload.wikimedia.org/wikipedia/commons/d/de/Airbus_A380.jpg",source:"Wikimedia Commons",sourceUrl:"https://commons.wikimedia.org/wiki/File:Airbus_A380.jpg",creator:"Dmitry A. Mottl",licenseReference:"Public domain"},
  "09":{url:"https://upload.wikimedia.org/wikipedia/commons/f/f1/Airbus_Helicopters_H145.jpg",source:"Wikimedia Commons",sourceUrl:"https://commons.wikimedia.org/wiki/File:Airbus_Helicopters_H145.jpg",creator:"Alexandre Prevot",licenseReference:"CC BY-SA 2.0"},
  "10":{url:"https://upload.wikimedia.org/wikipedia/commons/3/30/A321_final_assembly_%289351765668%29.jpg",source:"Wikimedia Commons",sourceUrl:"https://commons.wikimedia.org/wiki/File:A321_final_assembly_(9351765668).jpg",creator:"DearEdward",licenseReference:"CC BY 2.0"},
- "11":{url:"https://upload.wikimedia.org/wikipedia/commons/REPLACE_ZEROE_LOGO",source:"Wikimedia Commons — Airbus ZEROe logo",sourceUrl:"https://commons.wikimedia.org/wiki/File:ZEROeLogo.png",creator:"Airbus",licenseReference:"CC BY-SA 4.0"},
+ "11":{url:"https://upload.wikimedia.org/wikipedia/commons/4/4c/ZEROeLogo.png",source:"Wikimedia Commons — Airbus ZEROe logo",sourceUrl:"https://commons.wikimedia.org/wiki/File:ZEROeLogo.png",creator:"Airbus",licenseReference:"CC BY-SA 4.0"},
  "12":{url:"https://upload.wikimedia.org/wikipedia/commons/a/a0/D-AIXI_at_MUC.jpg",source:"Wikimedia Commons",sourceUrl:"https://commons.wikimedia.org/wiki/File:D-AIXI_at_MUC.jpg",creator:"Juke Schweizer",licenseReference:"CC BY-SA 4.0"}
 };
 
