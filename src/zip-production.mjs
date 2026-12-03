@@ -27,6 +27,8 @@ async function localizeAsset(asset,root,index){
  const raw=first(asset.localPath,asset.path,asset.file,asset.filename,asset.src,asset.url,asset.downloadUrl,asset.download_url);
  if(!raw)return null;
  if(/^https?:\/\//i.test(String(raw))){
+  const cached=downloadedUrlCache.get(String(raw));
+  if(cached)return cached;
   const res=await fetchWithRetry(raw);
   const ext=extname(new URL(raw).pathname)||".mp4";
   const name="asset-"+index+ext;const path=resolve("public/assets",name);
