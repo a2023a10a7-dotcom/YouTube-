@@ -82,6 +82,7 @@ const assets=[],renderScenes=[];
 await mkdir("public/project",{recursive:true});await mkdir("public/assets",{recursive:true});
 for(let i=0;i<scenes.length;i++){
  const s=scenes[i],id=String(first(s.id,s.sceneId,"scene-"+(i+1))).replace(/[^a-zA-Z0-9_-]/g,"-");
+ const visualQuery=String(first(s.visualQuery,s.visual_query,s.visual?.searchQuery,s.visual?.search_query,s.visual?.query,s.visual?.description,s.visual?.prompt,s.visual?.title,s.visualDescription,s.visual_description,s.title,s.description,"")).trim();
  const duration=Number(first(s.durationSeconds,s.duration_seconds,s.duration,8));
  if(!Number.isFinite(duration)||duration<2||duration>180)throw new Error("Invalid duration for scene "+id);
  const assetRef=first(s.assetId,s.asset_id,s.visual?.assetId,s.visual?.asset_id,s.asset);
@@ -89,12 +90,12 @@ for(let i=0;i<scenes.length;i++){
   listed.find(a=>String(first(a.sceneId,a.scene_id))===id) ?? listed[i];
  let media=match?await localizeAsset(match,root,i):null;
  if(!media&&s.visual?.src)media=await localizeAsset({src:s.visual.src},root,i);
- if(!media&&s.visualQuery){
-  const commons=await acquireCommons(s.visualQuery,i,true);
+ if(!media&&visualQuery){
+  const commons=await acquireCommons(visualQuery,i,true);
   if(commons){media={path:commons.path,publicPath:commons.publicPath};assets.push(commons.asset);}
  }
- if(!media&&s.visualQuery&&process.env.PEXELS_API_KEY){
-  const got=await acquirePexelsClip({query:s.visualQuery,apiKey:process.env.PEXELS_API_KEY,outputDirectory:"public/assets"});
+ if(!media&&visualQuery&&process.env.PEXELS_API_KEY){
+  const got=await acquirePexelsClip({query:visualQuery,apiKey:process.env.PEXELS_API_KEY,outputDirectory:"public/assets"});
   media={path:got.localPath,publicPath:got.publicPath};assets.push(got);
  }
  if(!media)throw new Error("No suitable licensed video/image was found for scene "+id+". Add a licensed media file/URL to asset_manifest.json or configure PEXELS_API_KEY.");
