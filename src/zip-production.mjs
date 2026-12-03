@@ -7,7 +7,8 @@ import {generateAmbientScore} from "./ambient-score.mjs";
 const exists=async p=>{try{await access(p);return true}catch{return false}};
 const first=(...xs)=>xs.find(x=>x!==undefined&&x!==null&&x!=="");
 const arr=x=>Array.isArray(x)?x:[];
-async function fetchWithRetry(url,options={},attempts=4){
+const downloadedUrlCache=new Map();
+async function fetchWithRetry(url,options={},attempts=5){
  let last;
  for(let attempt=0;attempt<attempts;attempt++){
   try{
@@ -16,7 +17,7 @@ async function fetchWithRetry(url,options={},attempts=4){
    last=new Error("Asset download failed ("+response.status+"): "+url);
    if(response.status!==429&&response.status<500)throw last;
    const retryAfter=Number(response.headers.get("retry-after"));
-   const delay=Number.isFinite(retryAfter)&&retryAfter>0?Math.min(retryAfter*1000,15000):1500*Math.pow(2,attempt);
+   const delay=Number.isFinite(retryAfter)&&retryAfter>0?Math.min(retryAfter*1000,60000):15000*Math.pow(2,attempt);
    await new Promise(resolve=>setTimeout(resolve,delay));
   }catch(error){last=error;if(attempt===attempts-1)throw last;}
  }
@@ -30,7 +31,8 @@ async function localizeAsset(asset,root,index){
   const ext=extname(new URL(raw).pathname)||".mp4";
   const name="asset-"+index+ext;const path=resolve("public/assets",name);
   await mkdir("public/assets",{recursive:true});await writeFile(path,Buffer.from(await res.arrayBuffer()));
-  return {path,publicPath:"/assets/"+name};
+  const localized={path,publicPath:"/assets/"+name};downloadedUrlCache.set(String(raw),localized);
+  return localized;
  }
  const candidates=[resolve(root,String(raw)),resolve(root,basename(String(raw))),resolve(String(raw))];
  for(const p of candidates)if(await exists(p)){
