@@ -39,6 +39,39 @@ async function voice(text,id){
  if(code!==0||!(await exists(path)))throw new Error("Local espeak-ng narration failed for scene "+id);
  return {path,publicPath:"/assets/"+basename(path)};
 }
+
+async function acquireCommons(query,index,preferVideo=true){
+ const search=async q=>{
+  const params=new URLSearchParams({action:"query",generator:"search",gsrnamespace:"6",gsrlimit:"20",gsrsearch:q,prop:"imageinfo",iiprop:"url|extmetadata",format:"json",origin:"*"});
+  const response=await fetch("https://commons.wikimedia.org/w/api.php?"+params.toString(),{headers:{"User-Agent":"MichkattDocumentaryBot/1.0 (documentary media acquisition)"}});
+  if(!response.ok)throw new Error("Wikimedia Commons search failed: HTTP "+response.status);
+  const data=await response.json();
+  return Object.values(data.query?.pages??[]).map(page=>({page,info:page.imageinfo?.[0],meta:page.imageinfo?.[0]?.extmetadata??{}})).filter(x=>x.info?.url);
+ };
+ const approved=x=>{
+  const license=String(x.meta.LicenseShortName?.value??"").replace(/<[^>]+>/g,"").trim();
+  return /^(CC0|Public domain|PD|CC BY(?:-SA)?(?: 1\.[0-9]| 2\.[0-9]| 3\.[0-9]| 4\.[0-9])?)$/i.test(license);
+ };
+ let results=await search((preferVideo?"filetype:video ":"")+query);
+ let selected=results.find(x=>approved(x)&&String(x.info.mime??"").startsWith("video/"));
+ if(!selected&&!preferVideo){selected=results.find(x=>approved(x)&&String(x.info.mime??"").startsWith("image/"));}
+ if(!selected&&preferVideo){
+  results=await search(query);
+  selected=results.find(x=>approved(x)&&String(x.info.mime??"").startsWith("image/"));
+ }
+ if(!selected)return null;
+ const ext=extname(new URL(selected.info.url).pathname)|| (String(selected.info.mime).startsWith("video/")?".webm":".jpg");
+ const name="commons-"+index+ext;
+ const path=resolve("public/assets",name);
+ const download=await fetch(selected.info.url,{headers:{"User-Agent":"MichkattDocumentaryBot/1.0 (documentary media acquisition)"}});
+ if(!download.ok)throw new Error("Wikimedia asset download failed: HTTP "+download.status);
+ await mkdir("public/assets",{recursive:true});
+ await writeFile(path,Buffer.from(await download.arrayBuffer()));
+ const license=String(selected.meta.LicenseShortName?.value??"License not identified").replace(/<[^>]+>/g,"").trim();
+ const artist=String(selected.meta.Artist?.value??"").replace(/<[^>]+>/g,"").trim();
+ return {path,publicPath:"/assets/"+name,asset:{assetId:"commons-"+index,source:"Wikimedia Commons",sourceUrl:"https://commons.wikimedia.org/wiki/"+encodeURIComponent(selected.page.title.replace(/ /g,"_")),creator:artist,licenseReference:license+" — "+String(selected.meta.LicenseUrl?.value??"https://commons.wikimedia.org/wiki/Commons:Licensing"),localPath:path,publicPath:"/assets/"+name,mimeType:selected.info.mime}};
+}
+
 const root="extracted";
 const director=JSON.parse(await readFile(resolve(root,"director_blueprint.json"),"utf8"));
 const manifest=JSON.parse(await readFile(resolve(root,"asset_manifest.json"),"utf8"));
@@ -56,11 +89,15 @@ for(let i=0;i<scenes.length;i++){
   listed.find(a=>String(first(a.sceneId,a.scene_id))===id) ?? listed[i];
  let media=match?await localizeAsset(match,root,i):null;
  if(!media&&s.visual?.src)media=await localizeAsset({src:s.visual.src},root,i);
+ if(!media&&s.visualQuery){
+  const commons=await acquireCommons(s.visualQuery,i,true);
+  if(commons){media={path:commons.path,publicPath:commons.publicPath};assets.push(commons.asset);}
+ }
  if(!media&&s.visualQuery&&process.env.PEXELS_API_KEY){
   const got=await acquirePexelsClip({query:s.visualQuery,apiKey:process.env.PEXELS_API_KEY,outputDirectory:"public/assets"});
   media={path:got.localPath,publicPath:got.publicPath};assets.push(got);
  }
- if(!media)throw new Error("No usable local media or downloadable licensed asset for scene "+id+". Add its media file/URL to asset_manifest.json or configure PEXELS_API_KEY.");
+ if(!media)throw new Error("No suitable licensed video/image was found for scene "+id+". Add a licensed media file/URL to asset_manifest.json or configure PEXELS_API_KEY.");
  const narration=String(first(s.narration,s.voiceover,s.script,s.audio?.narration,"")).trim();
  if(!narration)throw new Error("Scene "+id+" has no narration text; refusing to create a silent placeholder.");
  const spoken=await voice(narration,id);
