@@ -38,7 +38,7 @@ function makeBot(env) {
     if (ctx.chat.type === "private") await ctx.reply("مرحباً بك في Michkatt.\n\nأرسل ملف ZIP الذي يحتوي على ملفات المشروع الستة، وسأفك ضغطه وأتحقق منه. لا حاجة إلى OpenAI لفك الضغط.\n\nالأوامر: /help /status /whoami");
   });
   bot.command("help", async (ctx) => {
-    await ctx.reply("أرسل ملف ZIP كمستند (Document)، وليس كصورة. يجب أن يحتوي على project_brief.md وresearch_analysis.md وdocumentary_screenplay.md وdirector_blueprint.md وdirector_blueprint.json وasset_manifest.json. سأفكّه وأتحقق من الملفات دون استدعاء OpenAI.");
+    await ctx.reply("أرسل ملف ZIP كمستند (Document)، وليس كصورة. يجب أن يحتوي على project_brief.md وresearch_analysis.md وdocumentary_screenplay.md وdirector_blueprint.md وdirector_blueprint.json وasset_manifest.json، وأن يوفّر ملفات الوسائط أو روابطها في asset_manifest.json. سيُجهّز المخرج المشاهد ثم Remotion يرندر الفيديو ويُفحص قبل إرساله. لا يُستدعى OpenAI.");
   });
   bot.command("whoami", async (ctx) => ctx.reply(`Telegram user ID: ${ctx.from.id}`));
   bot.command("status", async (ctx) => ctx.reply(authorized(ctx) ? "البوت يعمل وحسابك مخوّل." : "البوت يعمل، لكن حسابك غير مخوّل بعد."));
@@ -57,14 +57,14 @@ function makeBot(env) {
     }
     if (!authorized(ctx)) { await ctx.reply("وصل الملف، لكن حسابك غير مخوّل. أرسل /whoami."); return; }
     if (!ready()) { await ctx.reply("إعداد GitHub غير مكتمل في Worker."); return; }
-    await ctx.reply("استلمت ملف ZIP. أرسلته الآن إلى مهمة فك الضغط والتحقق؛ لن أعيد البحث أو كتابة السيناريو عبر OpenAI.");
+    await ctx.reply("استلمت ملف ZIP. أطلقت مسار الإنتاج: التحقق من الحزمة، تجهيز المشاهد والوسائط والتعليق الصوتي محليًا، ثم Remotion وفحص MP4. لن أستدعي OpenAI.");
     try {
       await dispatch(env, {
         telegram_zip_file_id: doc.file_id,
         telegram_zip_name: filename.slice(0, 200),
         telegram_chat_id: String(ctx.chat.id),
       });
-      await ctx.reply("تم إطلاق مهمة فك الضغط على GitHub Actions. سأرسل نتيجة التحقق هنا.");
+      await ctx.reply("بدأت مهمة الإنتاج على GitHub Actions. سأرسل الفيديو هنا فقط بعد نجاح الرندر وفحص MP4.");
     } catch (error) {
       await ctx.reply(`تعذر إطلاق فك الضغط: ${String(error.message || error).slice(0, 600)}`);
     }
