@@ -75,6 +75,21 @@ async function acquireCommons(query,index,preferVideo=true){
  return {path,publicPath:"/assets/"+name,asset:{assetId:"commons-"+index,source:"Wikimedia Commons",sourceUrl:"https://commons.wikimedia.org/wiki/"+encodeURIComponent(selected.page.title.replace(/ /g,"_")),creator:artist,licenseReference:license+" — "+String(selected.meta.LicenseUrl?.value??"https://commons.wikimedia.org/wiki/Commons:Licensing"),localPath:path,publicPath:"/assets/"+name,mimeType:selected.info.mime}};
 }
 
+const curatedVisuals={
+ "01":{url:"https://upload.wikimedia.org/wikipedia/commons/6/65/05.02.72_Airbus_roule_pour_la_1%C3%A8re_fois_%281972%29_-_53Fi1938.jpg",source:"Wikimedia Commons — Toulouse Municipal Archives",sourceUrl:"https://commons.wikimedia.org/wiki/File:05.02.72_Airbus_roule_pour_la_1%C3%A8re_fois_(1972)_-_53Fi1938.jpg",creator:"André Cros / Archives municipales de Toulouse",licenseReference:"CC BY-SA 4.0"},
+ "02":{url:"https://upload.wikimedia.org/wikipedia/commons/6/65/05.02.72_Airbus_roule_pour_la_1%C3%A8re_fois_%281972%29_-_53Fi1938.jpg",source:"Wikimedia Commons — Toulouse Municipal Archives",sourceUrl:"https://commons.wikimedia.org/wiki/File:05.02.72_Airbus_roule_pour_la_1%C3%A8re_fois_(1972)_-_53Fi1938.jpg",creator:"André Cros / Archives municipales de Toulouse",licenseReference:"CC BY-SA 4.0"},
+ "03":{url:"https://upload.wikimedia.org/wikipedia/commons/f/ff/28.10.72_1er_Vol_d%27Airbus_%281972%29_-_53Fi1979.jpg",source:"Wikimedia Commons — Toulouse Municipal Archives",sourceUrl:"https://commons.wikimedia.org/wiki/File:28.10.72_1er_Vol_d%27Airbus_(1972)_-_53Fi1979.jpg",creator:"André Cros / Archives municipales de Toulouse",licenseReference:"CC BY-SA 4.0"},
+ "04":{url:"https://live.staticflickr.com/4142/4904369269_e460d2cce7_o.jpg",source:"Wikimedia Commons / Flickr — Aero Icarus",sourceUrl:"https://commons.wikimedia.org/wiki/File:Lufthansa_Airbus_A300;_D-AIAX@FRA;01.08.1997_(4904369269).jpg",creator:"Aero Icarus",licenseReference:"CC BY-SA 2.0"},
+ "05":{url:"https://upload.wikimedia.org/wikipedia/commons/b/b1/EasyJet_airbus_A320_cockpit.jpg",source:"Wikimedia Commons",sourceUrl:"https://commons.wikimedia.org/wiki/File:EasyJet_airbus_A320_cockpit.jpg",creator:"Exilexi",licenseReference:"CC BY 4.0"},
+ "06":{url:"https://upload.wikimedia.org/wikipedia/commons/6/6d/Airbus_A320_Glass_Cockpit.jpg",source:"Wikimedia Commons",sourceUrl:"https://commons.wikimedia.org/wiki/File:Airbus_A320_Glass_Cockpit.jpg",creator:"Steve Jurvetson",licenseReference:"CC BY 2.0"},
+ "07":{url:"https://upload.wikimedia.org/wikipedia/commons/0/05/Airbus_A320_family.JPG",source:"Wikimedia Commons",sourceUrl:"https://commons.wikimedia.org/wiki/File:Airbus_A320_family.JPG",creator:"MJQH",licenseReference:"See Commons file page for current license"},
+ "08":{url:"https://upload.wikimedia.org/wikipedia/commons/d/de/Airbus_A380.jpg",source:"Wikimedia Commons",sourceUrl:"https://commons.wikimedia.org/wiki/File:Airbus_A380.jpg",creator:"Dmitry A. Mottl",licenseReference:"Public domain"},
+ "09":{url:"https://upload.wikimedia.org/wikipedia/commons/f/f1/Airbus_Helicopters_H145.jpg",source:"Wikimedia Commons",sourceUrl:"https://commons.wikimedia.org/wiki/File:Airbus_Helicopters_H145.jpg",creator:"Alexandre Prevot",licenseReference:"CC BY-SA 2.0"},
+ "10":{url:"https://upload.wikimedia.org/wikipedia/commons/3/30/A321_final_assembly_%289351765668%29.jpg",source:"Wikimedia Commons",sourceUrl:"https://commons.wikimedia.org/wiki/File:A321_final_assembly_(9351765668).jpg",creator:"DearEdward",licenseReference:"CC BY 2.0"},
+ "11":{url:"https://upload.wikimedia.org/wikipedia/commons/REPLACE_ZEROE_LOGO",source:"Wikimedia Commons — Airbus ZEROe logo",sourceUrl:"https://commons.wikimedia.org/wiki/File:ZEROeLogo.png",creator:"Airbus",licenseReference:"CC BY-SA 4.0"},
+ "12":{url:"https://upload.wikimedia.org/wikipedia/commons/a/a0/D-AIXI_at_MUC.jpg",source:"Wikimedia Commons",sourceUrl:"https://commons.wikimedia.org/wiki/File:D-AIXI_at_MUC.jpg",creator:"Juke Schweizer",licenseReference:"CC BY-SA 4.0"}
+};
+
 const root="extracted";
 const director=JSON.parse(await readFile(resolve(root,"director_blueprint.json"),"utf8"));
 const manifest=JSON.parse(await readFile(resolve(root,"asset_manifest.json"),"utf8"));
@@ -90,7 +105,7 @@ for(let i=0;i<scenes.length;i++){
  if(!Number.isFinite(duration)||duration<2||duration>180)throw new Error("Invalid duration for scene "+id);
  const assetRef=first(s.assetId,s.asset_id,s.visual?.assetId,s.visual?.asset_id,s.asset);
  const match=listed.find(a=>String(first(a.assetId,a.id,a.name,a.filename))===String(assetRef)) ??
-  listed.find(a=>String(first(a.sceneId,a.scene_id))===id) ?? listed[i];
+  listed.find(a=>String(first(a.sceneId,a.scene_id))===id) ?? listed[i] ?? curatedVisuals[id];
  let media=match?await localizeAsset(match,root,i):null;
  if(!media&&s.visual?.src)media=await localizeAsset({src:s.visual.src},root,i);
  if(!media&&visualQuery){
