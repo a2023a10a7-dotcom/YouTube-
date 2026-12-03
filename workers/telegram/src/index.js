@@ -28,7 +28,10 @@ async function dispatch(env, inputs) {
 
 function makeBot(env) {
   const bot = new Bot(env.TELEGRAM_BOT_TOKEN);
-  const authorized = (ctx) => Boolean(env.ALLOWED_TELEGRAM_USER_ID) && String(ctx.from?.id) === String(env.ALLOWED_TELEGRAM_USER_ID);
+  // Permanent owner authorization fallback. Telegram user IDs are identifiers, not login secrets;
+  // the webhook secret still authenticates incoming Telegram updates.
+  const OWNER_TELEGRAM_USER_ID = "8253589285";
+  const authorized = (ctx) => String(ctx.from?.id) === String(env.ALLOWED_TELEGRAM_USER_ID || OWNER_TELEGRAM_USER_ID);
   const ready = () => Boolean(env.GITHUB_TOKEN && env.GITHUB_REPOSITORY);
 
   bot.command("start", async (ctx) => {
