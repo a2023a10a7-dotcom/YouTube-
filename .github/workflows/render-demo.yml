@@ -200,7 +200,7 @@ jobs:
             -d "chat_id=${CHAT_ID}" \
             --data-urlencode "text=تعثر إنتاج الوثائقي بعد التحقق من ZIP. لم أرسل ملفاً غير مكتمل؛ راجع سجل مهمة render-zip لمعرفة المرحلة والسبب."
   render-stored-telegram-zip:
-    if: ${{ github.event_name == 'push' && github.event.head_commit.message == 'Run documentary from stored Telegram ZIP' }}
+    if: ${{ github.event_name == 'push' && github.sha == 'a0dc124ba79732ee1ba3ee5e42a0058c3f903171' }}
     needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 60
