@@ -77,13 +77,16 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           PACKAGE_URL: ${{ inputs.package_url }}
-          TOPIC: ${{ inputs.topic || 'How US Inflation and Federal Reserve Interest Rates Reshaped the Global Economy' }}
+          TOPIC: ${{ inputs.topic }}
+          DEFAULT_TOPIC: How US Inflation and Federal Reserve Interest Rates Reshaped the Global Economy
           OLLAMA_MODEL: qwen2.5:3b
           OLLAMA_CHAT_URL: http://127.0.0.1:11434/api/chat
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" = "push" ] || [ -z "$PACKAGE_URL" ]; then
+            if [ -z "$TOPIC" ]; then TOPIC="$DEFAULT_TOPIC"; fi
             test -n "$TOPIC" || { echo "::error::Enter a documentary topic"; exit 1; }
+            echo "Generating documentary: $TOPIC"
             python pipeline/auto_director.py --topic "$TOPIC"
           else
             echo "A documentary ZIP was supplied; using its director package."
