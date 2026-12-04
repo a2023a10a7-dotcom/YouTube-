@@ -1,3 +1,0 @@
-[submodule "vendor/OpenMontage"]
-	path = vendor/OpenMontage
-	url = https://github.com/OpenMontageInc/OpenMontage.git

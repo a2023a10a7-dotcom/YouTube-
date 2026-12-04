@@ -1,0 +1,54 @@
+name: Telegram video delivery
+on:
+  workflow_dispatch:
+    inputs:
+      video_url:
+        description: "Direct public HTTPS URL to an existing MP4 (max 50 MB)"
+        required: true
+        type: string
+      telegram_chat_id:
+        description: "Telegram chat ID to receive the video"
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  send-video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download and validate existing MP4
+        env:
+          VIDEO_URL: ${{ inputs.video_url }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os
+          from urllib.parse import urlparse
+          u = urlparse(os.environ["VIDEO_URL"])
+          if u.scheme != "https" or not u.path.lower().endswith(".mp4"):
+              raise SystemExit("video_url must be a direct HTTPS URL ending in .mp4")
+          PY
+          curl --fail --location --silent --show-error --max-filesize 50000000 "$VIDEO_URL" -o finished.mp4
+          test -s finished.mp4
+          test "$(stat -c%s finished.mp4)" -le 50000000
+      - name: Send the existing MP4 to Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT_ID: ${{ inputs.telegram_chat_id }}
+        run: |
+          set -euo pipefail
+          test -n "$TELEGRAM_BOT_TOKEN" || { echo "::error::Missing TELEGRAM_BOT_TOKEN"; exit 1; }
+          curl --fail --silent --show-error -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendVideo" \
+            -F "chat_id=${CHAT_ID}" -F "video=@finished.mp4;type=video/mp4" \
+            -F "caption=تم إرسال الفيديو النهائي عبر Michkatt."
+      - name: Report delivery failure to Telegram
+        if: ${{ failure() }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT_ID: ${{ inputs.telegram_chat_id }}
+        run: |
+          if [ -n "$TELEGRAM_BOT_TOKEN" ] && [ -n "$CHAT_ID" ]; then
+            curl --silent --show-error -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+              -d "chat_id=${CHAT_ID}" --data-urlencode "text=تعذر إرسال الفيديو. تحقق من الرابط المباشر وحجم MP4 (50 ميغابايت كحد أقصى)."
+          fi

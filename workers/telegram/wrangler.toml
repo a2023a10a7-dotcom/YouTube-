@@ -1,0 +1,9 @@
+name = "michkatt-telegram-webhook"
+main = "src/index.js"
+compatibility_date = "2026-11-27"
+workers_dev = true
+
+[vars]
+GITHUB_REPOSITORY = "a2023a10a7-dotcom/YouTube-"
+PRODUCTION_BRANCH = "main"
+# Set WORKER_URL after deployment to the exact workers.dev URL.
