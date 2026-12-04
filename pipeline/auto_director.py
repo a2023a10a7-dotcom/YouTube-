@@ -157,9 +157,40 @@ def make_asset(scene,i,out,used_urls=None):\n    used_urls=used_urls if used_url
         return {"id":sid,"local_path":f"assets/{path.name}","source":"Pollinations AI image generation fallback",
           "license":"Provider terms apply; verify usage rights before commercial publication","source_url":"https://pollinations.ai/"}
 
+def expand_into_shots(scenes):
+    expanded=[]
+    for si,scene in enumerate(scenes,1):
+        shots=scene.get("shots") or []
+        if len(shots)!=3:
+            raise SystemExit(f"Scene {si}: director must provide exactly 3 shots")
+        words=str(scene.get("narration","")).split()
+        if len(words)<12:
+            raise SystemExit(f"Scene {si}: narration is too short to split into 3 shots")
+        chunks=[" ".join(words[round(j*len(words)/3):round((j+1)*len(words)/3)]) for j in range(3)]
+        for j,shot in enumerate(shots,1):
+            if not isinstance(shot,dict):
+                raise SystemExit(f"Scene {si} shot {j} must be an object")
+            kind=shot.get("visual_type","real_photo")
+            if kind not in ("real_photo","ai_scene","data_chart"): kind="real_photo"
+            query=" ".join(str(shot.get("visual_query") or "").split()[:4]).strip()
+            if kind=="real_photo" and len(query.split())<2:
+                raise SystemExit(f"Scene {si} shot {j}: real-photo query needs 2-4 concrete keywords")
+            expanded.append({
+                "id":f"{scene.get('id',si)}-{j}",
+                "title":scene.get("title") if j==1 else "",
+                "narration":chunks[j-1],"duration_seconds":6,"subtitle":chunks[j-1],
+                "visual_type":kind,"visual_query":query,
+                "visual_prompt":shot.get("visual_prompt") or scene.get("visual_prompt",""),
+                "shot_type":shot.get("shot_type","cinematic documentary shot"),
+                "camera_movement":shot.get("camera_movement","slow push-in"),
+                "transition":shot.get("transition","crossfade"),
+                "chart_data":shot.get("chart_data") or (scene.get("chart_data") if kind=="data_chart" else None)
+            })
+    return expanded
+
 def main():
     ap=argparse.ArgumentParser(); ap.add_argument("--topic",required=True); ap.add_argument("--output",default="generated-package"); a=ap.parse_args()
-    plan=ask_director(a.topic); scenes=plan["scenes"]
+    plan=ask_director(a.topic); scenes=expand_into_shots(plan["scenes"]); plan["scenes"]=scenes
     if len(scenes)<4: raise SystemExit("Director must return at least 4 scenes.")
     # Local models may ignore the requested duration or return values in the wrong scale.
     # Normalize scene lengths to a <=180s documentary before asset generation.
@@ -175,9 +206,9 @@ def main():
             scene["duration_seconds"]=per_scene
         total=sum(float(s["duration_seconds"]) for s in scenes)
         print(f"Normalized model scene durations to {total:.1f}s total.")
-    out=Path(a.output); out.mkdir(parents=True,exist_ok=True); assets=[]; mix={"real_photo":0,"ai_scene":0,"data_chart":0}
+    out=Path(a.output); out.mkdir(parents=True,exist_ok=True); assets=[]; used_urls=set(); mix={"real_photo":0,"ai_scene":0,"data_chart":0}
     for i,scene in enumerate(scenes,1):
-        asset=make_asset(scene,i,out); scene["asset_id"]=asset["id"]
+        asset=make_asset(scene,i,out,used_urls); scene["asset_id"]=asset["id"]
         scene["visual_query"]=scene.get("visual_query") or scene.get("title") or a.topic
         mix[scene["visual_type"]]+=1; assets.append(asset)
         print(f"Scene {i}: {scene['visual_type']} | {asset.get('title',scene.get('title','visual'))}")
@@ -187,6 +218,6 @@ def main():
         z.write(out/"director_blueprint.json","director_blueprint.json"); z.write(out/"asset_manifest.json","asset_manifest.json")
         if (out/"assets").exists():
             for p in sorted((out/"assets").glob("*")): z.write(p,f"assets/{p.name}")
-    print(f"Created documentary-package.zip: {len(assets)} scenes; media mix={mix}")
+    print(f"Created documentary-package.zip: {len(assets)} rapid shots; media mix={mix}")
 
 if __name__=="__main__": main()
