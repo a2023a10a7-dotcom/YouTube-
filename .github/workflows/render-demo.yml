@@ -27,6 +27,7 @@ on:
       - "src/**"
       - "workers/telegram/src/**"
       - "package.json"
+      - "production-packages/**"
       - "package-lock.json"
       - "remotion.config.ts"
       - ".github/workflows/render-demo.yml"
@@ -212,13 +213,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Download the already received and validated Telegram ZIP package
-        uses: actions/download-artifact@v4
-        with:
-          name: michkatt-unpacked-documentary-package
-          run-id: 47216278297
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: extracted
+      - name: Stage the reviewed Amazon director package
+        run: |
+          set -euo pipefail
+          test -f production-packages/amazon/director_blueprint.json
+          test -f production-packages/amazon/asset_manifest.json
+          mkdir -p extracted
+          cp -a production-packages/amazon/. extracted/
       - name: Install media tools
         run: |
           sudo apt-get update
@@ -261,7 +262,7 @@ jobs:
           curl -fsS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendVideo" \
             -F "chat_id=${CHAT_ID}" \
             -F "video=@out/documentary.mp4" \
-            -F "caption=اكتمل إنتاج وثائقي Airbus عبر Remotion واجتاز فحص MP4."
+            -F "caption=اكتمل إنتاج وثائقي الأمازون عبر Remotion واجتاز فحص MP4."
       - name: Report production failure to Telegram
         if: ${{ failure() }}
         env:
@@ -270,7 +271,7 @@ jobs:
         run: |
           curl -fsS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
             -d "chat_id=${CHAT_ID}" \
-            --data-urlencode "text=تعثر إنتاج وثائقي Airbus من الحزمة المحفوظة. لم يتم إرسال فيديو غير مكتمل؛ راجع سجل GitHub Actions."
+            --data-urlencode "text=تعثر إنتاج وثائقي الأمازون من حزمة المخرج. لم يتم إرسال فيديو غير مكتمل؛ راجع سجل GitHub Actions."
   render:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.telegram_zip_file_id == '' }}
     runs-on: ubuntu-latest
