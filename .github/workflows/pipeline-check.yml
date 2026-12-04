@@ -28,7 +28,8 @@ jobs:
       - name: Test director normalization and asset provenance checks
         run: |
           python - <<'PY'
-          from pipeline.auto_director import chart_data\n          from pipeline.director import load_plan
+          from pipeline.auto_director import chart_data
+          from pipeline.director import load_plan
           from pipeline.media_matcher import match_assets
           from pathlib import Path
           import json, tempfile
