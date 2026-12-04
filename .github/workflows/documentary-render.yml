@@ -3,12 +3,13 @@ on:
   workflow_dispatch:
     inputs:
       package_url:
-        description: "Direct HTTPS URL to the documentary ZIP package"
-        required: true
+        description: "Direct HTTPS ZIP URL (leave empty for built-in 10-second render test)"
+        required: false
         type: string
       telegram_chat_id:
         description: "Telegram chat ID for the finished MP4"
         required: true
+        default: "8253589285"
         type: string
 permissions:
   contents: read
@@ -19,7 +20,22 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Validate and download documentary package
+      - name: Create two-scene test package when no ZIP URL is supplied
+        if: ${{ inputs.package_url == '' }}
+        run: |
+          set -euo pipefail
+          mkdir -p demo-package
+          ffmpeg -y -f lavfi -i color=c=0x16324f:s=1920x1080:r=30:d=5 -vf "drawtext=text='MICHKATT DOCUMENTARY TEST':fontcolor=white:fontsize=64:x=(w-text_w)/2:y=(h-text_h)/2" -an -c:v libx264 -pix_fmt yuv420p demo-package/scene-one.mp4
+          ffmpeg -y -f lavfi -i color=c=0x365b45:s=1920x1080:r=30:d=5 -vf "drawtext=text='SECOND SCENE - RENDER CHECK':fontcolor=white:fontsize=64:x=(w-text_w)/2:y=(h-text_h)/2" -an -c:v libx264 -pix_fmt yuv420p demo-package/scene-two.mp4
+          cat > demo-package/director_blueprint.json <<'JSON'
+          {"title":"Michkatt Render Test","scenes":[{"id":"test-1","title":"Render Test","narration":"This is the first scene of the Michkatt documentary production test.","duration_seconds":5,"subtitle":"The first scene is rendering."},{"id":"test-2","title":"Delivery Test","narration":"This is the second scene. The video and audio pipeline is being checked.","duration_seconds":5,"subtitle":"The second scene completes the test."}]}
+          JSON
+          cat > demo-package/asset_manifest.json <<'JSON'
+          {"assets":[{"id":"test-1","local_path":"scene-one.mp4","license":"Original synthetic test asset","source":"Generated in this Actions run"},{"id":"test-2","local_path":"scene-two.mp4","license":"Original synthetic test asset","source":"Generated in this Actions run"}]}
+          JSON
+          cd demo-package && zip -q ../documentary-package.zip director_blueprint.json asset_manifest.json scene-one.mp4 scene-two.mp4
+      - name: Validate and download supplied documentary package
+        if: ${{ inputs.package_url != '' }}
         env:
           PACKAGE_URL: ${{ inputs.package_url }}
         run: |
@@ -37,7 +53,7 @@ jobs:
       - name: Install media and voice tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg
+          sudo apt-get install -y ffmpeg zip
           python -m pip install --upgrade pip requests edge-tts
       - name: Run modular documentary pipeline
         env:
@@ -58,8 +74,7 @@ jobs:
           ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height -of json documentary-engine/out/documentary.mp4 > documentary-engine/out/inspection.json
           python - <<'PY'
           import json, pathlib
-          p=pathlib.Path("documentary-engine/out/inspection.json")
-          d=json.loads(p.read_text())
+          d=json.loads(pathlib.Path("documentary-engine/out/inspection.json").read_text())
           v=[s for s in d.get("streams",[]) if s.get("codec_name")=="h264" and s.get("width")==1920 and s.get("height")==1080]
           duration=float(d.get("format",{}).get("duration",0))
           if not v or duration<3: raise SystemExit("MP4 validation failed: expected H.264 1920x1080 video longer than 3 seconds")
@@ -85,4 +100,4 @@ jobs:
           test -n "$TELEGRAM_BOT_TOKEN" || { echo "::error::Missing TELEGRAM_BOT_TOKEN repository secret"; exit 1; }
           curl --fail --silent --show-error -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendVideo" \
             -F "chat_id=${CHAT_ID}" -F "video=@documentary-engine/out/documentary.mp4;type=video/mp4" \
-            -F "caption=اكتمل إنتاج الوثائقي وفُحص ملف MP4 بنجاح."
+            -F "caption=اكتمل اختبار إنتاج الوثائقي وفُحص ملف MP4 بنجاح."
