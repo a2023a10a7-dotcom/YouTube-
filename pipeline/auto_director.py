@@ -64,7 +64,8 @@ Return JSON only, with no markdown fences."""
             raise RuntimeError(f"Local Ollama request failed after 3 attempts: {last_error}") from exc
     raise RuntimeError(f"Local Ollama inference failed: {last_error}")
 
-def commons_asset(query, used_urls=None):\n    used_urls=used_urls or set()
+def commons_asset(query, used_urls=None):
+    used_urls=used_urls or set()
     for q in dict.fromkeys([query," ".join(query.split()[:4])]):
         p={"action":"query","format":"json","generator":"search","gsrsearch":f"filetype:bitmap {q}",
            "gsrnamespace":6,"gsrlimit":20,"prop":"imageinfo","iiprop":"url|size|extmetadata","iiurlwidth":1920}
@@ -126,7 +127,8 @@ def generate_ai(prompt,path):
         except Exception as e: last=e
     raise RuntimeError(f"Pollinations legacy no-key endpoint unavailable or rejected request: {last}")
 
-def make_asset(scene,i,out,used_urls=None):\n    used_urls=used_urls if used_urls is not None else set()
+def make_asset(scene,i,out,used_urls=None):
+    used_urls=used_urls if used_urls is not None else set()
     kind=scene.get("visual_type","real_photo")
     sid=str(scene.get("id") or i)
     if kind=="data_chart":
