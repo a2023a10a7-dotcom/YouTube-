@@ -28,14 +28,60 @@ Never invent figures. If reliable sourced figures are unavailable, do not make a
 For ai_scene, visual_prompt must be a detailed cinematic 16:9 English prompt, no text/logos,
 no recognizable real person. For real_photo, visual_query must be a specific Commons search.
 Use rigorous explanatory visual journalism and cautious wording for disputed claims."""
-    r=S.post(MODEL_URL,headers={"Authorization":f"Bearer {token}","Content-Type":"application/json"},
-      json={"model":MODEL,"messages":[{"role":"system","content":"Factual documentary writer/director. Return strict JSON only."},{"role":"user","content":prompt}],"temperature":0.35},timeout=150)
-    r.raise_for_status()
-    raw=r.json()["choices"][0]["message"]["content"].strip()
-    raw=re.sub(r"^\x60\x60\x60(?:json)?\s*|\x60\x60\x60$","",raw,flags=re.I).strip()
-    plan=json.loads(raw)
-    if not isinstance(plan.get("scenes"),list) or not plan["scenes"]: raise ValueError("No scenes returned")
-    return plan
+    payload={"model":MODEL,"messages":[
+      {"role":"system","content":"Factual documentary writer/director. Return strict JSON only."},
+      {"role":"user","content":prompt}],
+      "temperature":0.35}
+    last_error=None
+    for attempt in range(3):
+        try:
+            r=S.post(MODEL_URL,headers={"Authorization":f"Bearer {token}",
+              "Content-Type":"application/json","Accept":"application/json"},
+              json=payload,timeout=150)
+            if r.status_code in (429,500,502,503,504):
+                last_error=f"HTTP {r.status_code}: {r.text[:500]}"
+                if attempt<2:
+                    import time; time.sleep(2**attempt); continue
+                raise RuntimeError(f"GitHub Models temporarily unavailable: {last_error}")
+            if not r.ok:
+                raise RuntimeError(f"GitHub Models HTTP {r.status_code}; content-type={r.headers.get('content-type','unknown')}; response={r.text[:700]!r}")
+            body=r.text.strip()
+            if not body:
+                last_error=f"empty HTTP {r.status_code} response; content-type={r.headers.get('content-type','unknown')}"
+                if attempt<2:
+                    import time; time.sleep(2**attempt); continue
+                raise RuntimeError(f"GitHub Models returned an empty response after 3 attempts ({last_error})")
+            try:
+                data=r.json()
+            except ValueError:
+                last_error=f"non-JSON HTTP {r.status_code}; content-type={r.headers.get('content-type','unknown')}; response={body[:700]!r}"
+                if attempt<2:
+                    import time; time.sleep(2**attempt); continue
+                raise RuntimeError(f"GitHub Models returned invalid JSON after 3 attempts: {last_error}")
+            choices=data.get("choices") or []
+            if not choices or not isinstance(choices[0],dict):
+                raise RuntimeError(f"GitHub Models response has no choices; response={str(data)[:700]}")
+            message=choices[0].get("message") or {}
+            content=message.get("content")
+            if isinstance(content,list):
+                content="".join(part.get("text","") for part in content if isinstance(part,dict))
+            if not isinstance(content,str) or not content.strip():
+                raise RuntimeError(f"GitHub Models returned empty message content; response={str(data)[:700]}")
+            raw=content.strip()
+            raw=re.sub(r"^```(?:json)?\s*|```$","",raw,flags=re.I).strip()
+            try:
+                plan=json.loads(raw)
+            except ValueError as exc:
+                raise RuntimeError(f"GitHub Models message was not strict JSON: {raw[:700]!r}") from exc
+            if not isinstance(plan.get("scenes"),list) or not plan["scenes"]:
+                raise RuntimeError("GitHub Models returned no documentary scenes")
+            return plan
+        except requests.RequestException as exc:
+            last_error=f"{type(exc).__name__}: {exc}"
+            if attempt<2:
+                import time; time.sleep(2**attempt); continue
+            raise RuntimeError(f"GitHub Models request failed after 3 attempts: {last_error}") from exc
+    raise RuntimeError(f"GitHub Models failed: {last_error}")
 
 def commons_asset(query):
     for q in dict.fromkeys([query," ".join(query.split()[:4])]):
