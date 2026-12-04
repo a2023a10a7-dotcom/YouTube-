@@ -45,5 +45,13 @@ jobs:
                   pass
               else:
                   raise AssertionError("Missing license/provenance must fail")
+              local=match_assets(scenes,{"assets":[{"local_path":"sample.mp4","license":"Original test asset","source":"Generated in CI"}]})
+              assert local[0][0]=="sample.mp4"
+              try:
+                  match_assets(scenes,{"assets":[{"local_path":"sample.mp4"}]})
+              except SystemExit:
+                  pass
+              else:
+                  raise AssertionError("Local assets must also carry provenance")
           print("Pipeline unit checks passed")
           PY
