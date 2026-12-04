@@ -8,9 +8,15 @@ const exists=async p=>{try{await access(p);return true}catch{return false}};
 const first=(...xs)=>xs.find(x=>x!==undefined&&x!==null&&x!=="");
 const arr=x=>Array.isArray(x)?x:[];
 const downloadedUrlCache=new Map();
+let lastAssetRequestAt=0;
 async function fetchWithRetry(url,options={},attempts=5){
  let last;
  for(let attempt=0;attempt<attempts;attempt++){
+  // Wikimedia Commons throttles bursts; pace downloads to avoid HTTP 429.
+  const gapMs=2000;
+  const waitMs=Math.max(0,gapMs-(Date.now()-lastAssetRequestAt));
+  if(waitMs)await new Promise(resolve=>setTimeout(resolve,waitMs));
+  lastAssetRequestAt=Date.now();
   try{
    const response=await fetch(url,{...options,headers:{"User-Agent":"MichkattDocumentaryBot/1.0 (documentary media acquisition; contact: project repository)",...(options.headers??{})}});
    if(response.ok)return response;
