@@ -111,7 +111,7 @@ for(let i=0;i<scenes.length;i++){
   listed.find(a=>String(first(a.sceneId,a.scene_id))===id) ?? listed[i];
  const curated=null;
  let media=null;
- if(match){try{media=await localizeAsset(match,root,i);}catch(error){console.warn("Manifest asset unavailable for "+id+": "+error.message);}}
+ if(match){console.log("Using director manifest visual for "+id+": "+String(first(match.sourceUrl,match.url,"source not recorded"))+" ["+String(first(match.licenseReference,match.license,"license not recorded"))+"]");try{media=await localizeAsset(match,root,i);}catch(error){console.warn("Manifest asset unavailable for "+id+": "+error.message);}}
  if(!media&&curated){try{media=await localizeAsset({url:curated.url},root,i);}catch(error){console.warn("Curated asset unavailable for "+id+"; trying Commons fallback: "+error.message);}}
  if(!media&&s.visual?.src)media=await localizeAsset({src:s.visual.src},root,i);
  if(!media&&visualQuery){
