@@ -74,15 +74,20 @@ jobs:
           curl --silent --fail http://127.0.0.1:11434/api/tags >/dev/null || { cat /tmp/ollama.log; exit 1; }
           ollama pull "$OLLAMA_MODEL"
       - name: Generate hybrid director plan with Commons, AI illustrations and sourced charts
-        if: ${{ github.event_name == 'push' || (inputs.package_url == '' && inputs.topic != '') }}
         env:
+          EVENT_NAME: ${{ github.event_name }}
+          PACKAGE_URL: ${{ inputs.package_url }}
           TOPIC: ${{ inputs.topic || 'How US Inflation and Federal Reserve Interest Rates Reshaped the Global Economy' }}
           OLLAMA_MODEL: qwen2.5:3b
           OLLAMA_CHAT_URL: http://127.0.0.1:11434/api/chat
         run: |
           set -euo pipefail
-          test -n "$TOPIC" || { echo "::error::Enter a documentary topic"; exit 1; }
-          python pipeline/auto_director.py --topic "$TOPIC"
+          if [ "$EVENT_NAME" = "push" ] || [ -z "$PACKAGE_URL" ]; then
+            test -n "$TOPIC" || { echo "::error::Enter a documentary topic"; exit 1; }
+            python pipeline/auto_director.py --topic "$TOPIC"
+          else
+            echo "A documentary ZIP was supplied; using its director package."
+          fi
       - name: Create synthetic smoke-test package when no topic or ZIP is supplied
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.package_url == '' && inputs.topic == '' }}
         run: |
