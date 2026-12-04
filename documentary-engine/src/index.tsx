@@ -1,4 +1,5 @@
 import React from "react";
+import productionData from "../public/production.json";
 import {Composition, registerRoot, Video, Img, Audio, staticFile, useCurrentFrame, useVideoConfig, interpolate, Sequence} from "remotion";
 
 type Scene = {title?:string; narration?:string; duration_seconds:number; media_file:string; media_type:"video"|"image"; voice_file?:string; subtitle?:string; transition_seconds?:number};
@@ -30,7 +31,7 @@ const SceneLayer:React.FC<{scene:Scene;duration:number;width:number;height:numbe
   </div>;
 };
 const Root:React.FC=()=>{
-  const data=JSON.parse(require("fs").readFileSync("public/production.json","utf8")) as Props;
+  const data=productionData as Props;
   const total=data.scenes.reduce((n,s)=>n+Math.round(s.duration_seconds*data.fps),0);
   return <Composition id="Documentary" component={Documentary} durationInFrames={total} fps={data.fps||30} width={1920} height={1080} defaultProps={data}/>;
 };
