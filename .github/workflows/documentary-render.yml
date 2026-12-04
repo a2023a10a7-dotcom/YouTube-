@@ -39,18 +39,19 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg
           python -m pip install --upgrade pip requests edge-tts
-      - name: Prepare scene media and narration
+      - name: Run modular documentary pipeline
         env:
           TTS_VOICE: ${{ vars.TTS_VOICE || 'en-US-GuyNeural' }}
+          TTS_RATE: ${{ vars.TTS_RATE || '+0%' }}
           GENERATE_VOICE: ${{ vars.GENERATE_VOICE || 'true' }}
-        run: python documentary-engine/scripts/prepare.py documentary-package.zip
+        run: python pipeline/prepare.py documentary-package.zip
       - name: Install Remotion and render
         working-directory: documentary-engine
         run: |
           npm install --no-audit --no-fund
           mkdir -p out
           npm run build
-      - name: Validate final MP4
+      - name: Validate final MP4 and write inspection report
         run: |
           set -euo pipefail
           test -s documentary-engine/out/documentary.mp4
@@ -62,12 +63,17 @@ jobs:
           v=[s for s in d.get("streams",[]) if s.get("codec_name")=="h264" and s.get("width")==1920 and s.get("height")==1080]
           duration=float(d.get("format",{}).get("duration",0))
           if not v or duration<3: raise SystemExit("MP4 validation failed: expected H.264 1920x1080 video longer than 3 seconds")
-          print(f"Validated MP4: {duration:.1f}s, 1920x1080 H.264")
+          report={"status":"passed","duration_seconds":duration,"width":1920,"height":1080,"video_codec":"h264","file_size_bytes":int(d["format"].get("size",0))}
+          pathlib.Path("documentary-engine/out/inspection-report.json").write_text(json.dumps(report,indent=2))
+          print(json.dumps(report))
           PY
       - uses: actions/upload-artifact@v4
         with:
           name: michkatt-finished-documentary
-          path: documentary-engine/out/documentary.mp4
+          path: |
+            documentary-engine/out/documentary.mp4
+            documentary-engine/out/inspection-report.json
+            documentary-engine/public/subtitles.srt
           if-no-files-found: error
           retention-days: 14
       - name: Send finished documentary to Telegram
