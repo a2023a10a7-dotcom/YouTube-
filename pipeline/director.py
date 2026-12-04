@@ -18,7 +18,7 @@ def load_plan(root: Path):
           "title":str(s.get("title") or s.get("name") or ""),
           "narration":narration,
           "duration_seconds":max(3,min(duration,90)),
-          "shot_type":s.get("shot_type") or s.get("shot") or "cinematic establishing shot",
+          "shot_type":s.get("shot_type") or s.get("shot") or "cinematic establishing shot",\n          "camera_movement":s.get("camera_movement") or s.get("movement") or "slow push-in",\n          "visual_disclosure":s.get("visual_disclosure") or "",
           "camera_movement":s.get("camera_movement") or s.get("movement") or "slow push-in",
           "transition":s.get("transition") or "crossfade",
           "subtitle":str(s.get("subtitle") or narration),
