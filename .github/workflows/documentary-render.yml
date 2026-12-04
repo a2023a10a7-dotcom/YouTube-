@@ -46,7 +46,7 @@ jobs:
           python -m zipfile -t documentary-package.zip
       - name: Install Python voice and pipeline tools
         run: python -m pip install --upgrade pip requests edge-tts
-      - name: Generate director plan and Wikimedia Commons images from topic
+      - name: Generate hybrid director plan with Commons, AI illustrations and sourced charts
         if: ${{ inputs.package_url == '' && inputs.topic != '' }}
         env:
           TOPIC: ${{ inputs.topic }}
