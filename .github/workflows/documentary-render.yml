@@ -19,6 +19,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/documentary-render.yml"
+      - "pipeline/auto_director.py"
 permissions:
   contents: read
   actions: read
