@@ -1,13 +1,13 @@
-name: Documentary production smoke test and production
+name: Documentary production
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/documentary-render.yml"
   workflow_dispatch:
     inputs:
+      topic:
+        description: "English documentary topic (leave empty only for a render smoke test)"
+        required: false
+        type: string
       package_url:
-        description: "Direct HTTPS ZIP URL (leave empty for built-in 10-second render test)"
+        description: "Optional direct HTTPS ZIP URL; takes priority over topic"
         required: false
         type: string
       telegram_chat_id:
@@ -18,30 +18,17 @@ on:
 permissions:
   contents: read
   actions: read
+  models: read
 jobs:
   render-and-deliver:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: Verify preinstalled FFmpeg and ZIP tools
+      - name: Verify FFmpeg and ZIP tools
         run: |
           ffmpeg -version
           zip -v
-      - name: Create two-scene test package when no ZIP URL is supplied
-        if: ${{ inputs.package_url == '' }}
-        run: |
-          set -euo pipefail
-          mkdir -p demo-package
-          ffmpeg -y -f lavfi -i color=c=0x16324f:s=1920x1080:r=30:d=5 -vf "drawtext=text='MICHKATT DOCUMENTARY TEST':fontcolor=white:fontsize=64:x=(w-text_w)/2:y=(h-text_h)/2" -an -c:v libx264 -pix_fmt yuv420p demo-package/scene-one.mp4
-          ffmpeg -y -f lavfi -i color=c=0x365b45:s=1920x1080:r=30:d=5 -vf "drawtext=text='SECOND SCENE - RENDER CHECK':fontcolor=white:fontsize=64:x=(w-text_w)/2:y=(h-text_h)/2" -an -c:v libx264 -pix_fmt yuv420p demo-package/scene-two.mp4
-          cat > demo-package/director_blueprint.json <<'JSON'
-          {"title":"Michkatt Render Test","scenes":[{"id":"test-1","title":"Render Test","narration":"This is the first scene of the Michkatt documentary production test.","duration_seconds":5,"subtitle":"The first scene is rendering."},{"id":"test-2","title":"Delivery Test","narration":"This is the second scene. The video and audio pipeline is being checked.","duration_seconds":5,"subtitle":"The second scene completes the test."}]}
-          JSON
-          cat > demo-package/asset_manifest.json <<'JSON'
-          {"assets":[{"id":"test-1","local_path":"scene-one.mp4","license":"Original synthetic test asset","source":"Generated in this Actions run"},{"id":"test-2","local_path":"scene-two.mp4","license":"Original synthetic test asset","source":"Generated in this Actions run"}]}
-          JSON
-          cd demo-package && zip -q ../documentary-package.zip director_blueprint.json asset_manifest.json scene-one.mp4 scene-two.mp4
       - name: Validate and download supplied documentary package
         if: ${{ inputs.package_url != '' }}
         env:
@@ -51,19 +38,42 @@ jobs:
           python - <<'PY'
           import os
           from urllib.parse import urlparse
-          u=urlparse(os.environ["PACKAGE_URL"])
-          if u.scheme!="https" or not u.path.lower().endswith(".zip"):
-              raise SystemExit("package_url must be a direct HTTPS URL ending in .zip")
+          u=urlparse(os.environ['PACKAGE_URL'])
+          if u.scheme!='https' or not u.path.lower().endswith('.zip'): raise SystemExit('package_url must be HTTPS and end in .zip')
           PY
           curl --fail --location --silent --show-error --max-filesize 100000000 "$PACKAGE_URL" -o documentary-package.zip
           test -s documentary-package.zip
           python -m zipfile -t documentary-package.zip
       - name: Install Python voice and pipeline tools
         run: python -m pip install --upgrade pip requests edge-tts
-      - name: Run modular documentary pipeline
+      - name: Generate director plan and Pexels footage from topic
+        if: ${{ inputs.package_url == '' && inputs.topic != '' }}
         env:
-          TTS_VOICE: ${{ vars.TTS_VOICE || 'en-US-GuyNeural' }}
-          TTS_RATE: ${{ vars.TTS_RATE || '+0%' }}
+          TOPIC: ${{ inputs.topic }}
+          GH_MODELS_TOKEN: ${{ secrets.GH_MODELS_TOKEN || secrets.GITHUB_TOKEN }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$TOPIC" || { echo "::error::Enter a documentary topic"; exit 1; }
+          test -n "$GH_MODELS_TOKEN" || { echo "::error::GitHub Models token unavailable; add GH_MODELS_TOKEN with Models read access"; exit 1; }
+          test -n "$PEXELS_API_KEY" || { echo "::error::Add PEXELS_API_KEY as a repository Actions secret"; exit 1; }
+          python pipeline/auto_director.py --topic "$TOPIC"
+      - name: Create synthetic smoke-test package when no topic or ZIP is supplied
+        if: ${{ inputs.package_url == '' && inputs.topic == '' }}
+        run: |
+          set -euo pipefail
+          mkdir -p demo-package
+          ffmpeg -y -f lavfi -i color=c=0x16324f:s=1920x1080:r=30:d=5 -vf "drawtext=text='MICHKATT DOCUMENTARY TEST':fontcolor=white:fontsize=64:x=(w-text_w)/2:y=(h-text_h)/2" -an -c:v libx264 -pix_fmt yuv420p demo-package/scene-one.mp4
+          ffmpeg -y -f lavfi -i color=c=0x365b45:s=1920x1080:r=30:d=5 -vf "drawtext=text='SECOND SCENE - RENDER CHECK':fontcolor=white:fontsize=64:x=(w-text_w)/2:y=(h-text_h)/2" -an -c:v libx264 -pix_fmt yuv420p demo-package/scene-two.mp4
+          printf '%s' '{"title":"Michkatt Render Test","scenes":[{"id":"test-1","title":"Render Test","narration":"This is the first scene of the Michkatt documentary production test.","duration_seconds":5,"subtitle":"The first scene is rendering."},{"id":"test-2","title":"Delivery Test","narration":"This is the second scene. The video and audio pipeline is being checked.","duration_seconds":5,"subtitle":"The second scene completes the test."}]}' > demo-package/director_blueprint.json
+          printf '%s' '{"assets":[{"id":"test-1","local_path":"scene-one.mp4","license":"Original synthetic test asset","source":"Generated in this Actions run"},{"id":"test-2","local_path":"scene-two.mp4","license":"Original synthetic test asset","source":"Generated in this Actions run"}]}' > demo-package/asset_manifest.json
+          cd demo-package && zip -q ../documentary-package.zip director_blueprint.json asset_manifest.json scene-one.mp4 scene-two.mp4
+      - name: Compile-check Python pipeline
+        run: python -m py_compile pipeline/auto_director.py pipeline/prepare.py pipeline/director.py pipeline/media_matcher.py pipeline/audio_subtitles.py
+      - name: Prepare documentary scenes, voiceover and subtitles
+        env:
+          TTS_VOICE: ${{ vars.TTS_VOICE || 'en-US-ChristopherNeural' }}
+          TTS_RATE: ${{ vars.TTS_RATE || '-3%' }}
           GENERATE_VOICE: ${{ vars.GENERATE_VOICE || 'true' }}
         run: python pipeline/prepare.py documentary-package.zip
       - name: Install Remotion and render
@@ -79,12 +89,13 @@ jobs:
           ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height -of json documentary-engine/out/documentary.mp4 > documentary-engine/out/inspection.json
           python - <<'PY'
           import json, pathlib
-          d=json.loads(pathlib.Path("documentary-engine/out/inspection.json").read_text())
-          v=[s for s in d.get("streams",[]) if s.get("codec_name")=="h264" and s.get("width")==1920 and s.get("height")==1080]
-          duration=float(d.get("format",{}).get("duration",0))
-          if not v or duration<3: raise SystemExit("MP4 validation failed: expected H.264 1920x1080 video longer than 3 seconds")
-          report={"status":"passed","duration_seconds":duration,"width":1920,"height":1080,"video_codec":"h264","file_size_bytes":int(d["format"].get("size",0))}
-          pathlib.Path("documentary-engine/out/inspection-report.json").write_text(json.dumps(report,indent=2))
+          d=json.loads(pathlib.Path('documentary-engine/out/inspection.json').read_text())
+          v=[s for s in d.get('streams',[]) if s.get('codec_name')=='h264' and s.get('width')==1920 and s.get('height')==1080]
+          duration=float(d.get('format',{}).get('duration',0))
+          if not v or duration<3: raise SystemExit('MP4 validation failed: expected H.264 1920x1080 video longer than 3 seconds')
+          if duration>180.5: raise SystemExit(f'MP4 exceeds 3-minute target: {duration:.1f}s')
+          report={'status':'passed','duration_seconds':duration,'width':1920,'height':1080,'video_codec':'h264','file_size_bytes':int(d['format'].get('size',0))}
+          pathlib.Path('documentary-engine/out/inspection-report.json').write_text(json.dumps(report,indent=2))
           print(json.dumps(report))
           PY
       - uses: actions/upload-artifact@v4
@@ -106,4 +117,4 @@ jobs:
           test -n "$CHAT_ID" || { echo "::error::Missing Telegram chat ID"; exit 1; }
           curl --fail --silent --show-error -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendVideo" \
             -F "chat_id=${CHAT_ID}" -F "video=@documentary-engine/out/documentary.mp4;type=video/mp4" \
-            -F "caption=اكتمل اختبار إنتاج الوثائقي وفُحص ملف MP4 بنجاح."
+            -F "caption=اكتمل إنتاج الوثائقي وفُحص ملف MP4 بنجاح."
