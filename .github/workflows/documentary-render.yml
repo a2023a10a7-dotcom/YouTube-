@@ -1,4 +1,4 @@
-name: Documentary production
+name: Documentary production # [documentary-production]
 on:
   workflow_dispatch:
     inputs:
