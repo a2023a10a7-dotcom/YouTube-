@@ -42,7 +42,7 @@ Style: rigorous explanatory visual journalism with original wording."""
     )
     response.raise_for_status()
     content = response.json()["choices"][0]["message"]["content"].strip()
-    content = re.sub(r"^\`\`\`(?:json)?\\s*|\`\`\`$", "", content, flags=re.I).strip()
+    content = re.sub(r"^```(?:json)?\s*|```$", "", content, flags=re.I).strip()
     plan = json.loads(content)
     if not isinstance(plan.get("scenes"), list) or not plan["scenes"]:
         raise ValueError("GitHub Models returned no scenes")
