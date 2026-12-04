@@ -99,10 +99,11 @@ jobs:
       - name: Send finished documentary to Telegram
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          CHAT_ID: ${{ inputs.telegram_chat_id || '8253589285' }}
+          CHAT_ID: ${{ inputs.telegram_chat_id || vars.TELEGRAM_CHAT_ID || '8253589285' }}
         run: |
           set -euo pipefail
           test -n "$TELEGRAM_BOT_TOKEN" || { echo "::error::Missing TELEGRAM_BOT_TOKEN repository secret"; exit 1; }
+          test -n "$CHAT_ID" || { echo "::error::Missing Telegram chat ID"; exit 1; }
           curl --fail --silent --show-error -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendVideo" \
             -F "chat_id=${CHAT_ID}" -F "video=@documentary-engine/out/documentary.mp4;type=video/mp4" \
             -F "caption=اكتمل اختبار إنتاج الوثائقي وفُحص ملف MP4 بنجاح."
