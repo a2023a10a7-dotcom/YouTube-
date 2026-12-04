@@ -1,0 +1,82 @@
+name: Documentary production
+on:
+  workflow_dispatch:
+    inputs:
+      package_url:
+        description: "Direct HTTPS URL to the documentary ZIP package"
+        required: true
+        type: string
+      telegram_chat_id:
+        description: "Telegram chat ID for the finished MP4"
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  render-and-deliver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate and download documentary package
+        env:
+          PACKAGE_URL: ${{ inputs.package_url }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os
+          from urllib.parse import urlparse
+          u=urlparse(os.environ["PACKAGE_URL"])
+          if u.scheme!="https" or not u.path.lower().endswith(".zip"):
+              raise SystemExit("package_url must be a direct HTTPS URL ending in .zip")
+          PY
+          curl --fail --location --silent --show-error --max-filesize 100000000 "$PACKAGE_URL" -o documentary-package.zip
+          test -s documentary-package.zip
+          python -m zipfile -t documentary-package.zip
+      - name: Install media and voice tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install --upgrade pip requests edge-tts
+      - name: Prepare scene media and narration
+        env:
+          TTS_VOICE: ${{ vars.TTS_VOICE || 'en-US-GuyNeural' }}
+          GENERATE_VOICE: ${{ vars.GENERATE_VOICE || 'true' }}
+        run: python documentary-engine/scripts/prepare.py documentary-package.zip
+      - name: Install Remotion and render
+        working-directory: documentary-engine
+        run: |
+          npm install --no-audit --no-fund
+          mkdir -p out
+          npm run build
+      - name: Validate final MP4
+        run: |
+          set -euo pipefail
+          test -s documentary-engine/out/documentary.mp4
+          ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height -of json documentary-engine/out/documentary.mp4 > documentary-engine/out/inspection.json
+          python - <<'PY'
+          import json, pathlib
+          p=pathlib.Path("documentary-engine/out/inspection.json")
+          d=json.loads(p.read_text())
+          v=[s for s in d.get("streams",[]) if s.get("codec_name")=="h264" and s.get("width")==1920 and s.get("height")==1080]
+          duration=float(d.get("format",{}).get("duration",0))
+          if not v or duration<3: raise SystemExit("MP4 validation failed: expected H.264 1920x1080 video longer than 3 seconds")
+          print(f"Validated MP4: {duration:.1f}s, 1920x1080 H.264")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: michkatt-finished-documentary
+          path: documentary-engine/out/documentary.mp4
+          if-no-files-found: error
+          retention-days: 14
+      - name: Send finished documentary to Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT_ID: ${{ inputs.telegram_chat_id }}
+        run: |
+          set -euo pipefail
+          test -n "$TELEGRAM_BOT_TOKEN" || { echo "::error::Missing TELEGRAM_BOT_TOKEN repository secret"; exit 1; }
+          curl --fail --silent --show-error -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendVideo" \
+            -F "chat_id=${CHAT_ID}" -F "video=@documentary-engine/out/documentary.mp4;type=video/mp4" \
+            -F "caption=اكتمل إنتاج الوثائقي وفُحص ملف MP4 بنجاح."
