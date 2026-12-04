@@ -131,7 +131,7 @@ jobs:
           else
             MESSAGE="فشل فك ضغط ZIP أو التحقق منه. افتح سجل GitHub Actions لمعرفة الملف أو السبب."
           fi
-          curl -fsS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" -d "chat_id=${CHAT_ID}" --data-urlencode "text=${MESSAGE}"
+          curl --retry 5 --retry-all-errors --retry-delay 2 -fsS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" -d "chat_id=${CHAT_ID}" --data-urlencode "text=${MESSAGE}"
   render-zip:
     if: ${{ inputs.telegram_zip_file_id != '' }}
     needs: unpack-zip
@@ -187,7 +187,7 @@ jobs:
           set -euo pipefail
           test -n "$TELEGRAM_BOT_TOKEN" || { echo "::error::Missing TELEGRAM_BOT_TOKEN"; exit 1; }
           test -n "$CHAT_ID" || { echo "::error::Missing telegram_chat_id"; exit 1; }
-          curl -fsS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendVideo" \
+          curl --retry 5 --retry-all-errors --retry-delay 2 -fsS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendVideo" \
             -F "chat_id=${CHAT_ID}" \
             -F "video=@out/documentary.mp4" \
             -F "caption=اكتمل إنتاج الوثائقي عبر Remotion واجتاز فحص MP4."
@@ -197,7 +197,7 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           CHAT_ID: ${{ inputs.telegram_chat_id }}
         run: |
-          curl -fsS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+          curl --retry 5 --retry-all-errors --retry-delay 2 -fsS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
             -d "chat_id=${CHAT_ID}" \
             --data-urlencode "text=تعثر إنتاج الوثائقي بعد التحقق من ZIP. لم أرسل ملفاً غير مكتمل؛ راجع سجل مهمة render-zip لمعرفة المرحلة والسبب."
   render-stored-telegram-zip:
@@ -259,7 +259,7 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$TELEGRAM_BOT_TOKEN" || { echo "::error::Missing TELEGRAM_BOT_TOKEN repository secret"; exit 1; }
-          curl -fsS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendVideo" \
+          curl --retry 5 --retry-all-errors --retry-delay 2 -fsS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendVideo" \
             -F "chat_id=${CHAT_ID}" \
             -F "video=@out/documentary.mp4" \
             -F "caption=اكتمل إنتاج وثائقي الأمازون عبر Remotion واجتاز فحص MP4."
@@ -269,7 +269,7 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           CHAT_ID: "8253589285"
         run: |
-          curl -fsS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+          curl --retry 5 --retry-all-errors --retry-delay 2 -fsS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
             -d "chat_id=${CHAT_ID}" \
             --data-urlencode "text=تعثر إنتاج وثائقي الأمازون من حزمة المخرج. لم يتم إرسال فيديو غير مكتمل؛ راجع سجل GitHub Actions."
   render:
