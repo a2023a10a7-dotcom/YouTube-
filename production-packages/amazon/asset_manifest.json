@@ -1,3 +1,58 @@
 {
-  "assets": []
+  "assets": [
+    {
+      "assetId": "amazon-01",
+      "sceneId": "amazon-01",
+      "url": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Aerial_view_of_the_Amazon_Rainforest.jpg",
+      "source": "Wikimedia Commons",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Aerial_view_of_the_Amazon_Rainforest.jpg",
+      "creator": "lubasi",
+      "licenseReference": "CC BY-SA 2.0"
+    },
+    {
+      "assetId": "amazon-02",
+      "sceneId": "amazon-02",
+      "url": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Amazon_macaw.jpg",
+      "source": "Wikimedia Commons",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Amazon_macaw.jpg",
+      "creator": "Shamim Sharif Romel",
+      "licenseReference": "CC BY-SA 4.0"
+    },
+    {
+      "assetId": "amazon-03",
+      "sceneId": "amazon-03",
+      "url": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Rainforest_river_Brazil.jpg",
+      "source": "Wikimedia Commons / European Space Agency",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Rainforest_river_Brazil.jpg",
+      "creator": "Envisat satellite / ESA",
+      "licenseReference": "CC BY-SA 3.0 IGO"
+    },
+    {
+      "assetId": "amazon-04",
+      "sceneId": "amazon-04",
+      "url": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Deforestation_in_Brazil_-_2016-06-20_(48587170276).jpg",
+      "source": "Wikimedia Commons / Sentinel Hub",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Deforestation_in_Brazil_-_2016-06-20_(48587170276).jpg",
+      "creator": "Sentinel Hub",
+      "licenseReference": "CC BY 2.0"
+    },
+    {
+      "assetId": "amazon-05",
+      "sceneId": "amazon-05",
+      "url": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Comunidade_ind%C3%ADgena_Andir%C3%A1_AMAZONAS.jpg",
+      "source": "Wikimedia Commons",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Comunidade_ind%C3%ADgena_Andir%C3%A1_AMAZONAS.jpg",
+      "creator": "Joelma Monteiro de Carvalho",
+      "licenseReference": "CC BY-SA 4.0"
+    },
+    {
+      "assetId": "amazon-06",
+      "sceneId": "amazon-06",
+      "url": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Amazon_CIAT_(5).jpg",
+      "source": "Wikimedia Commons",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Amazon_CIAT_(5).jpg",
+      "creator": "Neil Palmer / CIAT",
+      "licenseReference": "CC BY-SA 2.0"
+    }
+  ]
 }
