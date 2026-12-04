@@ -1,0 +1,161 @@
+{
+  "title": "THE AMAZON: THE GREEN LUNG UNDER THREAT",
+  "project": {
+    "durationSeconds": 300,
+    "language": "en",
+    "aspectRatio": "16:9",
+    "fps": 30
+  },
+  "scenes": [
+    {
+      "id": "amazon-01",
+      "durationSeconds": 35,
+      "narration": "At first light, the Amazon seems endless. A green ocean rolls to the horizon, broken only by rivers that catch the morning sun. From above, the forest looks untouched, almost timeless. But this is not an empty wilderness. It is a living system, connected to the weather, the rivers, and the lives of millions of people far beyond its boundaries. The Amazon is often called the planet's green lung. The phrase is familiar, but its true importance is even more remarkable: this vast forest stores carbon, moves water through the atmosphere, shelters extraordinary life, and helps shape the climate of an entire continent. Today, that system is under pressure. To understand what is at stake, we must first understand what the Amazon really is.",
+      "visualQuery": "Amazon rainforest sunrise aerial river mist intact canopy",
+      "visual": {
+        "searchQuery": "Amazon rainforest sunrise aerial river mist intact canopy",
+        "description": "Amazon rainforest sunrise aerial river mist intact canopy",
+        "title": "THE AMAZON"
+      },
+      "motion": {
+        "enter": "rise-fade",
+        "scaleFrom": 1.04
+      },
+      "transition": {
+        "kind": "fade",
+        "durationFrames": 15
+      },
+      "style": {
+        "titleColor": "#FFFFFF",
+        "accentColor": "#78B85A",
+        "fontFamily": "Montserrat"
+      },
+      "captions": []
+    },
+    {
+      "id": "amazon-02",
+      "durationSeconds": 45,
+      "narration": "The Amazon region stretches across eight countries and French Guiana, covering roughly 6.7 million square kilometres. It is home to around 47 million people, including hundreds of Indigenous peoples and many riverine and local communities whose histories, knowledge, and livelihoods are tied to the forest. This is also one of Earth's richest places for life. Scientists estimate that about one in ten known species can be found here. Jaguars move through the understory. Macaws cross the canopy in flashes of colour. Pink river dolphins surface in winding waterways, while thousands of fish species inhabit the rivers and flooded forests. The Amazon is not one uniform jungle. It is a mosaic of upland forest, wetlands, floodplains, rivers, and seasonal landscapes. Each has its own rhythm, and each depends on the others.",
+      "visualQuery": "Amazon rainforest wildlife jaguar macaw pink river dolphin flooded forest",
+      "visual": {
+        "searchQuery": "Amazon rainforest wildlife jaguar macaw pink river dolphin flooded forest",
+        "description": "Amazon rainforest wildlife jaguar macaw pink river dolphin flooded forest",
+        "title": "A WORLD OF LIFE"
+      },
+      "motion": {
+        "enter": "rise-fade",
+        "scaleFrom": 1.04
+      },
+      "transition": {
+        "kind": "fade",
+        "durationFrames": 15
+      },
+      "style": {
+        "titleColor": "#FFFFFF",
+        "accentColor": "#78B85A",
+        "fontFamily": "Montserrat"
+      },
+      "captions": []
+    },
+    {
+      "id": "amazon-03",
+      "durationSeconds": 55,
+      "narration": "The forest does much more than store carbon. Trees draw water from the soil and release it into the air through a process called transpiration. Together with evaporation, this moisture helps form clouds and return as rain. Research by the Science Panel for the Amazon estimates that, on average, about 28 percent of rainfall in Amazonia has already fallen at least once before; in parts of the western basin, the share can exceed half. These moving currents of moisture are often called flying rivers. They help sustain rainfall within the region and influence weather far beyond the forest. The Amazon also stores vast quantities of carbon in its vegetation and soils. When forests are cleared or burned, some of that stored carbon returns to the atmosphere. The forest is therefore both a habitat and a crucial part of the climate system.",
+      "visualQuery": "Amazon rainforest canopy rain clouds aerial river vapor",
+      "visual": {
+        "searchQuery": "Amazon rainforest canopy rain clouds aerial river vapor",
+        "description": "Amazon rainforest canopy rain clouds aerial river vapor",
+        "title": "THE WATER CYCLE"
+      },
+      "motion": {
+        "enter": "rise-fade",
+        "scaleFrom": 1.04
+      },
+      "transition": {
+        "kind": "fade",
+        "durationFrames": 15
+      },
+      "style": {
+        "titleColor": "#FFFFFF",
+        "accentColor": "#78B85A",
+        "fontFamily": "Montserrat"
+      },
+      "captions": []
+    },
+    {
+      "id": "amazon-04",
+      "durationSeconds": 70,
+      "narration": "Yet the pressure is visible from space. Roads and clearings cut into the canopy. Forest is removed for cattle pasture, crops, mining, logging, and other land uses. Fires can escape into degraded forest, especially during hot and dry conditions, damaging trees and wildlife even where the land is not permanently cleared. Climate change adds another layer of risk: higher temperatures and severe drought can make forests more vulnerable to fire and reduce their ability to recover. The latest consolidated PRODES monitoring from Brazil's space research institute, INPE, recorded 3,335 square kilometres of deforestation in the Brazilian Legal Amazon between August 2025 and July 2026, a decrease of 41.8 percent from the previous monitoring year. That decline matters. But it does not mean the threat is over, and the figure applies to the Brazilian Legal Amazon, not the entire Amazon basin.",
+      "visualQuery": "Amazon rainforest deforestation aerial clearcut fire smoke satellite view",
+      "visual": {
+        "searchQuery": "Amazon rainforest deforestation aerial clearcut fire smoke satellite view",
+        "description": "Amazon rainforest deforestation aerial clearcut fire smoke satellite view",
+        "title": "UNDER PRESSURE"
+      },
+      "motion": {
+        "enter": "rise-fade",
+        "scaleFrom": 1.04
+      },
+      "transition": {
+        "kind": "fade",
+        "durationFrames": 15
+      },
+      "style": {
+        "titleColor": "#FFFFFF",
+        "accentColor": "#78B85A",
+        "fontFamily": "Montserrat"
+      },
+      "captions": []
+    },
+    {
+      "id": "amazon-05",
+      "durationSeconds": 55,
+      "narration": "There is no single solution, and no community can protect this region alone. Indigenous territories and local communities are central to the Amazon's future; their knowledge and stewardship have helped sustain forests across generations. Effective protection also depends on monitoring from satellites, enforcing environmental laws, preventing illegal clearing, restoring damaged land, and making agriculture and infrastructure more sustainable. Protected areas can provide room for ecosystems to function, while responsible businesses and consumers can help reduce demand for products linked to destructive land conversion. Conservation must also respect the people who live in the region. Protecting a forest cannot mean ignoring the rights, safety, cultures, and economic needs of its inhabitants. The strongest path forward combines science, local leadership, fair livelihoods, and long-term public commitment.",
+      "visualQuery": "Amazon Indigenous community forest guardians reforestation restoration",
+      "visual": {
+        "searchQuery": "Amazon Indigenous community forest guardians reforestation restoration",
+        "description": "Amazon Indigenous community forest guardians reforestation restoration",
+        "title": "THE FIGHT TO PROTECT"
+      },
+      "motion": {
+        "enter": "rise-fade",
+        "scaleFrom": 1.04
+      },
+      "transition": {
+        "kind": "fade",
+        "durationFrames": 15
+      },
+      "style": {
+        "titleColor": "#FFFFFF",
+        "accentColor": "#78B85A",
+        "fontFamily": "Montserrat"
+      },
+      "captions": []
+    },
+    {
+      "id": "amazon-06",
+      "durationSeconds": 40,
+      "narration": "At sunset, the river carries the last light through the trees. The Amazon is not a distant symbol, separate from human life. It is a living network of water, soil, climate, wildlife, and communities. The latest figures show that progress is possible, but they also remind us how much remains at stake. A forest can be damaged in a season and take generations to recover. Decisions made now will shape the rainfall, biodiversity, and livelihoods of the future. The Amazon does not need to be described as a miracle to deserve protection. Its value is already written in the lives it supports and the systems it sustains. The question is whether we can protect this extraordinary place while there is still time.",
+      "visualQuery": "Amazon rainforest sunset river aerial intact canopy",
+      "visual": {
+        "searchQuery": "Amazon rainforest sunset river aerial intact canopy",
+        "description": "Amazon rainforest sunset river aerial intact canopy",
+        "title": "A FUTURE STILL UNWRITTEN"
+      },
+      "motion": {
+        "enter": "rise-fade",
+        "scaleFrom": 1.04
+      },
+      "transition": {
+        "kind": "fade",
+        "durationFrames": 15
+      },
+      "style": {
+        "titleColor": "#FFFFFF",
+        "accentColor": "#78B85A",
+        "fontFamily": "Montserrat"
+      },
+      "captions": []
+    }
+  ]
+}
