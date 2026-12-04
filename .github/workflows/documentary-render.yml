@@ -20,6 +20,10 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Install FFmpeg and ZIP tools for the demo package
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg zip
       - name: Create two-scene test package when no ZIP URL is supplied
         if: ${{ inputs.package_url == '' }}
         run: |
@@ -53,7 +57,6 @@ jobs:
       - name: Install media and voice tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg zip
           python -m pip install --upgrade pip requests edge-tts
       - name: Run modular documentary pipeline
         env:
