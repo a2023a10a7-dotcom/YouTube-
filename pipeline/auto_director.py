@@ -18,17 +18,17 @@ def ask_director(topic):
     """Generate the director blueprint with a local open-weight Ollama model."""
     prompt=f"""Create a factual English documentary about: {topic}
 Return strict JSON with title and scenes. Create 6-7 scenes, 90-180 seconds total.
-Each scene: id,title,narration (35-55 words),duration_seconds (18-25),subtitle,
-visual_query,visual_type,visual_prompt,shot_type,camera_movement,transition.
-visual_type is real_photo, ai_scene, or data_chart.
-Use real_photo for actual people, places, institutions, maps and documented history.
+Each scene: id,title,narration (35-55 words),duration_seconds (18-25),subtitle,shots (exactly 3).
+Each shot: id,visual_type,visual_query (2-4 concrete keywords only),visual_prompt (detailed cinematic editorial-art prompt),shot_type,camera_movement,transition, and optional chart_data.
+visual_type is real_photo, ai_scene, or data_chart. Make the three shots visually distinct and avoid reusing the same subject framing.
+Use real_photo for actual people, places, institutions, maps and documented history; its search phrase must name the exact subject, not a broad category.
 Use ai_scene only for conceptual/symbolic imagery; never impersonate a real person or event.
 Use data_chart only for specific figures with chart_data containing chart_type (bar/line/doughnut),
 title, labels (2-8), values (same count), dataset_label, data_source_name, data_source_url.
 Never invent figures. Only use chart figures when you can name a credible source and exact public HTTPS URL.
 If reliable sourced figures are unavailable, do not make a chart.
 For ai_scene, visual_prompt must be a detailed cinematic 16:9 English prompt, no text/logos,
-no recognizable real person. For real_photo, visual_query must be a precise 2-4 keyword Wikimedia Commons search.
+no recognizable real person. For real_photo, each shot visual_query must be a precise 2-4 keyword Wikimedia Commons search.
 Use rigorous explanatory visual journalism and cautious wording for disputed claims.
 Return JSON only, with no markdown fences."""
     payload={"model":MODEL,"messages":[
