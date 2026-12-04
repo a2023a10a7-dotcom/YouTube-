@@ -20,8 +20,13 @@ const Documentary:React.FC<Props>=({scenes,music_file,fps})=>{
     {sequences.map(({s,i,from,duration})=><Sequence key={i} from={from} durationInFrames={duration}>
       <SceneLayer scene={s} duration={duration} width={width} height={height} fps={fps}/>
     </Sequence>)}
-    {music_file?<Audio src={staticFile(music_file)} volume={0.10}/>:null}
+    {music_file?<MusicBed musicFile={music_file} shots={sequences}/>:null}
   </div>;
+};
+const MusicBed:React.FC<{musicFile:string;shots:{s:Scene;from:number;duration:number}[]}>=({musicFile,shots})=>{
+  const frame=useCurrentFrame();
+  const speaking=shots.some(({s,from,duration})=>Boolean(s.voice_file)&&frame>=from&&frame<from+duration-Math.round(0.5*30));
+  return <Audio src={staticFile(musicFile)} volume={speaking?0.035:0.12}/>;
 };
 const SceneLayer:React.FC<{scene:Scene;duration:number;width:number;height:number;fps:number}>=({scene,duration,width,height,fps})=>{
   const f=useCurrentFrame();
