@@ -101,7 +101,7 @@ jobs:
       - name: Send finished documentary to Telegram
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          CHAT_ID: ${{ inputs.telegram_chat_id }}
+          CHAT_ID: ${{ inputs.telegram_chat_id || '8253589285' }}
         run: |
           set -euo pipefail
           test -n "$TELEGRAM_BOT_TOKEN" || { echo "::error::Missing TELEGRAM_BOT_TOKEN repository secret"; exit 1; }
