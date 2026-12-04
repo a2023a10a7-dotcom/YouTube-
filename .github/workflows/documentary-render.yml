@@ -19,7 +19,11 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/documentary-render.yml"
-      - "pipeline/auto_director.py"\n      - "pipeline/audio_subtitles.py"\n      - "pipeline/prepare.py"\n      - "pipeline/director.py"\n      - "documentary-engine/src/**"
+      - "pipeline/auto_director.py"
+      - "pipeline/audio_subtitles.py"
+      - "pipeline/prepare.py"
+      - "pipeline/director.py"
+      - "documentary-engine/src/**"
 permissions:
   contents: read
   actions: read
