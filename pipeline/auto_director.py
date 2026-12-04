@@ -50,7 +50,6 @@ Return JSON only, with no markdown fences."""
             if not isinstance(content,str) or not content.strip():
                 raise RuntimeError(f"Ollama returned no message content: {str(data)[:700]}")
             raw=content.strip()
-            raw=re.sub(r"^\`\`\`(?:json)?\\s*|\`\`\`$","",raw,flags=re.I).strip()
             try:
                 plan=json.loads(raw)
             except ValueError as exc:
