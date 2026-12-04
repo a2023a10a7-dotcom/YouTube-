@@ -30,17 +30,24 @@ Style: rigorous explanatory visual journalism, original wording, not imitation o
     return data
 
 def pexels_asset(query, api_key):
-    r=requests.get(PEXELS_URL,headers={"Authorization":api_key},params={"query":query,"orientation":"landscape","size":"large","per_page":8},timeout=45)
-    r.raise_for_status()
-    videos=r.json().get("videos",[])
-    for v in videos:
-        files=sorted(v.get("video_files",[]),key=lambda x:(x.get("width",0),x.get("height",0)),reverse=True)
-        for f in files:
-            if f.get("link") and f.get("width",0)>=1280 and f.get("height",0)>0 and f["width"]/f["height"]>1.5:
-                return {"id":str(v["id"]),"url":f["link"],"license":"Pexels License","license_url":LICENSE_URL,
-                        "source":"Pexels","source_url":v.get("url"),"photographer":v.get("user",{}).get("name",""),
-                        "width":f.get("width"),"height":f.get("height")}
-    raise RuntimeError(f"No suitable horizontal Pexels clip found for query: {query}")
+    # Retry broader queries if a specific visual search returns no usable clip.
+    candidates=[]
+    for candidate in (query, " ".join(query.split()[:3]), "documentary " + " ".join(query.split()[:2]), "world economy business finance"):
+        candidate=candidate.strip()
+        if candidate and candidate.lower() not in [x.lower() for x in candidates]:
+            candidates.append(candidate)
+    for candidate in candidates:
+        r=requests.get(PEXELS_URL,headers={"Authorization":api_key},
+            params={"query":candidate,"orientation":"landscape","size":"large","per_page":15},timeout=45)
+        r.raise_for_status()
+        for v in r.json().get("videos",[]):
+            files=sorted(v.get("video_files",[]),key=lambda x:(x.get("width",0),x.get("height",0)),reverse=True)
+            for f in files:
+                if f.get("link") and f.get("width",0)>=1280 and f.get("height",0)>0 and f["width"]/f["height"]>1.5:
+                    return {"id":str(v["id"]),"url":f["link"],"license":"Pexels License","license_url":LICENSE_URL,
+                            "source":"Pexels","source_url":v.get("url"),"photographer":v.get("user",{}).get("name",""),
+                            "width":f.get("width"),"height":f.get("height"),"search_query":candidate}
+    raise RuntimeError(f"No suitable horizontal Pexels clip found after fallback searches for: {query}")
 
 def main():
     p=argparse.ArgumentParser()
@@ -52,8 +59,13 @@ def main():
     if not model_token: sys.exit("Missing GH_MODELS_TOKEN (GitHub Models token with models:read).")
     if not pexels: sys.exit("Missing PEXELS_API_KEY.")
     plan=ask_director(a.topic,model_token)
+    scenes=plan["scenes"]
+    if len(scenes)<4: raise SystemExit("Director must return at least 4 scenes.")
+    total=sum(float(s.get("duration_seconds",0)) for s in scenes)
+    if total>180: raise SystemExit(f"Director plan is {total:.1f}s; maximum is 180s.")
+    if total<90: raise SystemExit(f"Director plan is only {total:.1f}s; expected at least 90s.")
     assets=[]
-    for i,scene in enumerate(plan["scenes"],1):
+    for i,scene in enumerate(scenes,1):
         asset=pexels_asset(scene.get("visual_query") or scene.get("title") or a.topic,pexels)
         asset["id"]=str(scene.get("id") or i)
         scene["asset_id"]=asset["id"]
