@@ -1,28 +1,33 @@
-# Michkatt Telegram webhook (grammY + Cloudflare Workers)
+# Michkatt Telegram video delivery (grammY + Cloudflare Workers)
 
-This replaces the scheduled GitHub Actions `getUpdates` poller with Telegram webhooks.
-Do not run `getUpdates` polling while the webhook is active; Telegram does not support both modes simultaneously.
+This Worker is retained only to deliver an already-rendered MP4 to Telegram. It does not accept production briefs, download ZIP packages, render, edit, generate narration, or search for assets.
 
 ## Deploy
 
-1. Create/sign in to a Cloudflare account and open **Workers & Pages**.
-2. Connect this repository as a Worker build, set the root directory to `workers/telegram`, build command to `npm install`, and deploy command to `npm run deploy`; or deploy this folder with Wrangler after `npx wrangler login`.
-3. Copy the deployed `workers.dev` URL. Set `WORKER_URL` in the Worker's variables to that exact URL.
-4. Add these encrypted Worker secrets in **Settings → Variables and Secrets**:
-   - `TELEGRAM_BOT_TOKEN`: the existing token already stored in GitHub Secrets.
-   - `TELEGRAM_WEBHOOK_SECRET`: a random 32+ character secret (letters, numbers, underscore, hyphen).
-   - `SETUP_SECRET`: another independent random secret used only for one-time webhook setup.
-   - `GITHUB_TOKEN`: a GitHub fine-grained PAT scoped to this repository with **Actions: Read and write**. The Actions token inside GitHub Actions cannot be reused by Cloudflare.
-5. Call the one-time setup endpoint with POST:
-   `https://YOUR-WORKER-URL/setup/YOUR-SETUP-SECRET`
-   It calls Telegram `setWebhook` and configures the webhook secret header.
-6. Open `@Michkatt_bot` and send `/whoami`. Copy the numeric ID into the Worker's encrypted secret `ALLOWED_TELEGRAM_USER_ID`. This locks paid workflow dispatch to your account.
-7. Send `/start`, then `/status`. Only after the allowed ID is configured should you send a production brief.
+1. Deploy this folder as a Cloudflare Worker with Wrangler or the GitHub Actions deployment workflow.
+2. Keep the existing `workers.dev` URL and webhook configuration.
+3. Set these encrypted Worker secrets:
+   - `TELEGRAM_BOT_TOKEN`
+   - `TELEGRAM_WEBHOOK_SECRET`
+   - `SETUP_SECRET`
+   - `GITHUB_TOKEN` (fine-grained token with Actions: read/write)
+   - `ALLOWED_TELEGRAM_USER_ID` (your Telegram numeric user ID)
+4. Keep the variables `WORKER_URL`, `GITHUB_REPOSITORY=a2023a10a7-dotcom/YouTube-`, and `PRODUCTION_BRANCH=main`.
+5. Set the Telegram webhook once at `https://YOUR-WORKER-URL/setup/YOUR-SETUP-SECRET`.
 
-## Security and behavior
+## Send an existing MP4
 
-- Bot token, webhook secret, setup secret, GitHub PAT, and allowed Telegram user ID must be Worker secrets, never committed to Git.
-- The Worker answers Telegram messages immediately and dispatches `.github/workflows/render-demo.yml` on `integrate/openmontage`.
-- The production workflow still needs its own repository secrets (for example `OPENAI_API_KEY` and `PEXELS_API_KEY`) and may fail if the relevant API account has no quota.
-- `/whoami`, `/help`, and `/status` are available before production authorization. Production is blocked until `ALLOWED_TELEGRAM_USER_ID` is set.
-- A successful dispatch means only that GitHub accepted the job; it does not mean a video was rendered.
+Host the video at a direct public HTTPS URL ending in `.mp4`, no larger than 50 MB. In the private bot chat, send:
+
+`/sendvideo https://example.com/finished-video.mp4`
+
+The Worker dispatches `.github/workflows/telegram-send-video.yml`. GitHub Actions downloads that existing MP4 and sends it to the requesting Telegram chat.
+
+## Commands
+
+- `/start`, `/help`: instructions
+- `/status`: bot and authorization status
+- `/whoami`: Telegram user ID
+- `/sendvideo <direct-https-mp4-url>`: deliver an existing video
+
+Never commit bot tokens, webhook secrets, setup secrets, or GitHub tokens to this repository.
