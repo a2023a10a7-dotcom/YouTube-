@@ -1,0 +1,19 @@
+{
+  "name": "michkatt-documentary-engine",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "remotion render src/index.tsx Documentary out/documentary.mp4 --codec h264 --crf 18 --pixel-format yuv420p"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.319",
+    "remotion": "4.0.319",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@remotion/bundler": "4.0.319",
+    "@remotion/renderer": "4.0.319",
+    "typescript": "5.7.3"
+  }
+}
