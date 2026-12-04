@@ -51,41 +51,18 @@ async function localizeAsset(asset,root,index){
  }
  return null;
 }
-function splitNarration(text,maxWords=12){
- const sentences=String(text||"").match(/[^.!?]+[.!?]?/g)||[String(text||"")];
- const out=[];
- for(const sentence of sentences){
-  const words=sentence.trim().split(/\\s+/).filter(Boolean);
-  while(words.length>maxWords){
-   let cut=maxWords;
-   for(let i=Math.min(maxWords,words.length-1);i>=8;i--)if(/,$/.test(words[i-1])){cut=i;break;}
-   out.push(words.splice(0,cut).join(" "));
-  }
-  if(words.length)out.push(words.join(" "));
- }
- const merged=[];
- for(const part of out){
-  if(merged.length&&(merged[merged.length-1].match(/\\S+/g)||[]).length+(part.match(/\\S+/g)||[]).length<=maxWords)merged[merged.length-1]+=" "+part;
-  else merged.push(part);
- }
- return merged;
+function cuesFromNarration(text,duration){
+ const clean=String(text||"").trim();if(!clean)return [];
+ const parts=clean.match(/[^.!?]+[.!?]?/g)||[clean];
+ const total=parts.reduce((n,s)=>n+s.trim().length,0)||1;let cursor=0;
+ return parts.map(part=>{const start=duration*cursor/total;cursor+=part.trim().length;return {startSeconds:start,endSeconds:duration*cursor/total,text:part.trim()};}).filter(x=>x.text);
 }
-async function wavDuration(path){
- const child=spawn("ffprobe",["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",path]);
- let output="";
- child.stdout.on("data",chunk=>output+=chunk);
- const code=await new Promise((ok,fail)=>{child.on("error",fail);child.on("close",ok)});
- const duration=Number(output.trim());
- if(code!==0||!Number.isFinite(duration)||duration<=0)throw new Error("Could not measure narration audio duration: "+path);
- return duration;
-}
-
 async function voice(text,id){
  const path=resolve("public","narration-"+id+".wav");
  const child=spawn("espeak-ng",["-v","en-us","-s","155","-w",path,String(text)],{stdio:"inherit"});
  const code=await new Promise((ok,fail)=>{child.on("error",fail);child.on("close",ok)});
  if(code!==0||!(await exists(path)))throw new Error("Local espeak-ng narration failed for scene "+id);
- return {path,publicPath:"/"+basename(path),durationSeconds:await wavDuration(path)};
+ return {path,publicPath:"/"+basename(path)};
 }
 
 async function acquireCommons(query,index,preferVideo=true){
@@ -154,23 +131,14 @@ for(let i=0;i<scenes.length;i++){
  if(!media)throw new Error("No suitable licensed video/image was found for scene "+id+". Add a licensed media file/URL to asset_manifest.json or configure PEXELS_API_KEY.");
  const narration=String(first(s.narration,s.voiceover,s.script,s.audio?.narration,"")).trim();
  if(!narration)throw new Error("Scene "+id+" has no narration text; refusing to create a silent placeholder.");
- const chunks=arr(s.narrationChunks).length?arr(s.narrationChunks):splitNarration(narration);
- const audio=[],captions=[];let narrationCursor=0;
- for(let chunkIndex=0;chunkIndex<chunks.length;chunkIndex++){
-  const chunk=String(chunks[chunkIndex]).trim();if(!chunk)continue;
-  const chunkId=id+"-"+String(chunkIndex+1).padStart(2,"0");
-  const spoken=await voice(chunk,chunkId);
-  if(narrationCursor+spoken.durationSeconds>duration+0.15)throw new Error("Narration exceeds scene duration for "+id+" at paragraph "+(chunkIndex+1)+": "+(narrationCursor+spoken.durationSeconds).toFixed(2)+"s > "+duration+"s");
-  audio.push({src:spoken.publicPath,startSeconds:narrationCursor,durationSeconds:spoken.durationSeconds,volume:1,fadeInSeconds:.025,fadeOutSeconds:.04});
-  captions.push({startSeconds:narrationCursor,endSeconds:narrationCursor+spoken.durationSeconds,text:chunk});
-  assets.push({assetId:"voice-"+chunkId,source:"Local espeak-ng TTS (5-second narration paragraph)",sourceUrl:"https://github.com/espeak-ng/espeak-ng",licenseReference:"Review installed voice/data licensing before publication",localPath:spoken.path,publicPath:spoken.publicPath});
-  narrationCursor+=spoken.durationSeconds;
- }
+ const spoken=await voice(narration,id);
  const ext=extname(media.path).toLowerCase();
  const kind=[".png",".jpg",".jpeg",".webp"].includes(ext)?"image":"video";
  const visual={kind,src:media.publicPath,title:s.visual?.title??s.title??"",subtitle:s.visual?.subtitle??s.subtitle??"",eyebrow:s.visual?.eyebrow??s.eyebrow??""};
- renderScenes.push({id,durationSeconds:duration,visual,motion:s.motion??{enter:"rise-fade",scaleFrom:1.04},transition:s.transition??{kind:"fade",durationFrames:12},style:s.style??{},captions,audio});
+ const audio=[{src:spoken.publicPath,volume:1,fadeInSeconds:.08,fadeOutSeconds:.15}];
+ renderScenes.push({id,durationSeconds:duration,visual,motion:s.motion??{enter:"rise-fade",scaleFrom:1.04},transition:s.transition??{kind:"fade",durationFrames:12},style:s.style??{},captions:arr(s.captions).length?s.captions:cuesFromNarration(narration,duration),audio});
  assets.push({assetId:"scene-media-"+id,source:String(first(curated?.source,match?.source,"ZIP asset manifest")),sourceUrl:String(first(curated?.sourceUrl,match?.sourceUrl,match?.url,"user-supplied ZIP asset")),licenseReference:String(first(curated?.licenseReference,match?.licenseReference,match?.license,"User-supplied asset; verify rights before publication")),localPath:media.path,publicPath:media.publicPath});
+ assets.push({assetId:"voice-"+id,source:"Local espeak-ng TTS",sourceUrl:"https://github.com/espeak-ng/espeak-ng",licenseReference:"Review installed voice/data licensing before publication",localPath:spoken.path,publicPath:spoken.publicPath});
 }
 const durationSeconds=renderScenes.reduce((n,s)=>n+s.durationSeconds,0);
 const soundtrack=await generateAmbientScore({durationSeconds,outputPath:"public/original-ambient.wav"});
