@@ -5,8 +5,8 @@ from urllib.parse import quote
 import math
 import requests
 
-MODEL_URL=os.getenv("GH_MODELS_ENDPOINT","https://models.github.ai/inference/chat/completions")
-MODEL=os.getenv("GH_MODELS_MODEL","openai/gpt-4o")
+MODEL_URL=os.getenv("OLLAMA_CHAT_URL","http://127.0.0.1:11434/api/chat")
+MODEL=os.getenv("OLLAMA_MODEL","qwen2.5:3b")
 COMMONS_API="https://commons.wikimedia.org/w/api.php"
 POLLINATIONS_URL=os.getenv("POLLINATIONS_IMAGE_ENDPOINT","https://image.pollinations.ai/prompt/")
 QUICKCHART_URL="https://quickchart.io/chart"
@@ -14,7 +14,8 @@ HEADERS={"User-Agent":"MichkattDocumentaryPipeline/1.0 (documentary media resear
 S=requests.Session()
 S.headers.update(HEADERS)
 
-def ask_director(topic, token):
+def ask_director(topic):
+    """Generate the director blueprint with a local open-weight Ollama model."""
     prompt=f"""Create a factual English documentary about: {topic}
 Return strict JSON with title and scenes. Create 6-7 scenes, 90-180 seconds total.
 Each scene: id,title,narration (35-55 words),duration_seconds (18-25),subtitle,
@@ -24,64 +25,45 @@ Use real_photo for actual people, places, institutions, maps and documented hist
 Use ai_scene only for conceptual/symbolic imagery; never impersonate a real person or event.
 Use data_chart only for specific figures with chart_data containing chart_type (bar/line/doughnut),
 title, labels (2-8), values (same count), dataset_label, data_source_name, data_source_url.
-Never invent figures. If reliable sourced figures are unavailable, do not make a chart.
+Never invent figures. Only use chart figures when you can name a credible source and exact public HTTPS URL.
+If reliable sourced figures are unavailable, do not make a chart.
 For ai_scene, visual_prompt must be a detailed cinematic 16:9 English prompt, no text/logos,
-no recognizable real person. For real_photo, visual_query must be a specific Commons search.
-Use rigorous explanatory visual journalism and cautious wording for disputed claims."""
+no recognizable real person. For real_photo, visual_query must be a specific Wikimedia Commons search.
+Use rigorous explanatory visual journalism and cautious wording for disputed claims.
+Return JSON only, with no markdown fences."""
     payload={"model":MODEL,"messages":[
-      {"role":"system","content":"Factual documentary writer/director. Return strict JSON only."},
+      {"role":"system","content":"You are a factual documentary writer and director. Return a valid JSON object only."},
       {"role":"user","content":prompt}],
-      "temperature":0.35}
+      "stream":False,"format":"json","options":{"temperature":0.25,"num_predict":4096}}
     last_error=None
     for attempt in range(3):
         try:
-            r=S.post(MODEL_URL,headers={"Authorization":f"Bearer {token}",
-              "Content-Type":"application/json","Accept":"application/json"},
-              json=payload,timeout=150)
+            r=S.post(MODEL_URL,json=payload,timeout=300)
             if r.status_code in (429,500,502,503,504):
                 last_error=f"HTTP {r.status_code}: {r.text[:500]}"
                 if attempt<2:
                     import time; time.sleep(2**attempt); continue
-                raise RuntimeError(f"GitHub Models temporarily unavailable: {last_error}")
-            if not r.ok:
-                raise RuntimeError(f"GitHub Models HTTP {r.status_code}; content-type={r.headers.get('content-type','unknown')}; response={r.text[:700]!r}")
-            body=r.text.strip()
-            if not body:
-                last_error=f"empty HTTP {r.status_code} response; content-type={r.headers.get('content-type','unknown')}"
-                if attempt<2:
-                    import time; time.sleep(2**attempt); continue
-                raise RuntimeError(f"GitHub Models returned an empty response after 3 attempts ({last_error})")
-            try:
-                data=r.json()
-            except ValueError:
-                last_error=f"non-JSON HTTP {r.status_code}; content-type={r.headers.get('content-type','unknown')}; response={body[:700]!r}"
-                if attempt<2:
-                    import time; time.sleep(2**attempt); continue
-                raise RuntimeError(f"GitHub Models returned invalid JSON after 3 attempts: {last_error}")
-            choices=data.get("choices") or []
-            if not choices or not isinstance(choices[0],dict):
-                raise RuntimeError(f"GitHub Models response has no choices; response={str(data)[:700]}")
-            message=choices[0].get("message") or {}
-            content=message.get("content")
-            if isinstance(content,list):
-                content="".join(part.get("text","") for part in content if isinstance(part,dict))
+                raise RuntimeError(f"Local Ollama inference failed: {last_error}")
+            r.raise_for_status()
+            data=r.json()
+            content=(data.get("message") or {}).get("content")
             if not isinstance(content,str) or not content.strip():
-                raise RuntimeError(f"GitHub Models returned empty message content; response={str(data)[:700]}")
+                raise RuntimeError(f"Ollama returned no message content: {str(data)[:700]}")
             raw=content.strip()
-            raw=re.sub(r"^```(?:json)?\s*|```$","",raw,flags=re.I).strip()
+            raw=re.sub(r"^\`\`\`(?:json)?\\s*|\`\`\`$","",raw,flags=re.I).strip()
             try:
                 plan=json.loads(raw)
             except ValueError as exc:
-                raise RuntimeError(f"GitHub Models message was not strict JSON: {raw[:700]!r}") from exc
+                raise RuntimeError(f"Local model response was not valid JSON: {raw[:700]!r}") from exc
             if not isinstance(plan.get("scenes"),list) or not plan["scenes"]:
-                raise RuntimeError("GitHub Models returned no documentary scenes")
+                raise RuntimeError("Local model returned no documentary scenes")
             return plan
-        except requests.RequestException as exc:
+        except (requests.RequestException, ValueError) as exc:
             last_error=f"{type(exc).__name__}: {exc}"
             if attempt<2:
                 import time; time.sleep(2**attempt); continue
-            raise RuntimeError(f"GitHub Models request failed after 3 attempts: {last_error}") from exc
-    raise RuntimeError(f"GitHub Models failed: {last_error}")
+            raise RuntimeError(f"Local Ollama request failed after 3 attempts: {last_error}") from exc
+    raise RuntimeError(f"Local Ollama inference failed: {last_error}")
 
 def commons_asset(query):
     for q in dict.fromkeys([query," ".join(query.split()[:4])]):
@@ -178,9 +160,7 @@ def make_asset(scene,i,out):
 
 def main():
     ap=argparse.ArgumentParser(); ap.add_argument("--topic",required=True); ap.add_argument("--output",default="generated-package"); a=ap.parse_args()
-    token=os.getenv("GH_MODELS_TOKEN") or os.getenv("GITHUB_TOKEN")
-    if not token: sys.exit("Missing GitHub Actions GITHUB_TOKEN; workflow requires models: read.")
-    plan=ask_director(a.topic,token); scenes=plan["scenes"]
+    plan=ask_director(a.topic); scenes=plan["scenes"]
     if len(scenes)<4: raise SystemExit("Director must return at least 4 scenes.")
     total=sum(float(s.get("duration_seconds",0)) for s in scenes)
     if not 90<=total<=180: raise SystemExit(f"Documentary duration {total:.1f}s is outside 90-180s.")
