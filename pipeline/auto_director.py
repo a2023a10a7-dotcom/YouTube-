@@ -6,7 +6,7 @@ import math
 import requests
 
 MODEL_URL=os.getenv("OLLAMA_CHAT_URL","http://127.0.0.1:11434/api/chat")
-MODEL=os.getenv("OLLAMA_MODEL","qwen2.5:3b")
+MODEL=os.getenv("OLLAMA_MODEL","qwen2.5:7b")
 COMMONS_API="https://commons.wikimedia.org/w/api.php"
 POLLINATIONS_URL=os.getenv("POLLINATIONS_IMAGE_ENDPOINT","https://image.pollinations.ai/prompt/")
 QUICKCHART_URL="https://quickchart.io/chart"
@@ -28,7 +28,7 @@ title, labels (2-8), values (same count), dataset_label, data_source_name, data_
 Never invent figures. Only use chart figures when you can name a credible source and exact public HTTPS URL.
 If reliable sourced figures are unavailable, do not make a chart.
 For ai_scene, visual_prompt must be a detailed cinematic 16:9 English prompt, no text/logos,
-no recognizable real person. For real_photo, visual_query must be a specific Wikimedia Commons search.
+no recognizable real person. For real_photo, visual_query must be a precise 2-4 keyword Wikimedia Commons search.
 Use rigorous explanatory visual journalism and cautious wording for disputed claims.
 Return JSON only, with no markdown fences."""
     payload={"model":MODEL,"messages":[
@@ -64,7 +64,7 @@ Return JSON only, with no markdown fences."""
             raise RuntimeError(f"Local Ollama request failed after 3 attempts: {last_error}") from exc
     raise RuntimeError(f"Local Ollama inference failed: {last_error}")
 
-def commons_asset(query):
+def commons_asset(query, used_urls=None):\n    used_urls=used_urls or set()
     for q in dict.fromkeys([query," ".join(query.split()[:4])]):
         p={"action":"query","format":"json","generator":"search","gsrsearch":f"filetype:bitmap {q}",
            "gsrnamespace":6,"gsrlimit":20,"prop":"imageinfo","iiprop":"url|size|extmetadata","iiurlwidth":1920}
@@ -75,7 +75,7 @@ def commons_asset(query):
             w,h=int(info.get("width",0)),int(info.get("height",0))
             lic=re.sub(r"<[^>]+>","",meta.get("LicenseShortName",{}).get("value","")).strip()
             url=info.get("thumburl") or info.get("url"); pageurl=info.get("descriptionurl")
-            if w>=1280 and h>0 and w/h>1.35 and url and pageurl and lic:
+            if w>=1280 and h>0 and w/h>1.35 and url and pageurl and lic and url not in used_urls and info.get("mime","").startswith("image/"):
                 ranked.append((w*h,page,info,lic,url,pageurl,meta))
         if ranked:
             _,page,info,lic,url,pageurl,meta=max(ranked,key=lambda x:x[0])
@@ -126,7 +126,7 @@ def generate_ai(prompt,path):
         except Exception as e: last=e
     raise RuntimeError(f"Pollinations legacy no-key endpoint unavailable or rejected request: {last}")
 
-def make_asset(scene,i,out):
+def make_asset(scene,i,out,used_urls=None):\n    used_urls=used_urls if used_urls is not None else set()
     kind=scene.get("visual_type","real_photo")
     sid=str(scene.get("id") or i)
     if kind=="data_chart":
@@ -147,7 +147,7 @@ def make_asset(scene,i,out):
           "source_url":"https://pollinations.ai/","media_kind":"ai_scene"}
     query=scene.get("visual_query") or scene.get("title") or "documentary subject"
     try:
-        asset=commons_asset(query); asset["id"]=sid; scene["visual_type"]="real_photo"; return asset
+        asset=commons_asset(query,used_urls); asset["id"]=sid; used_urls.add(asset["url"]); scene["visual_type"]="real_photo"; return asset
     except Exception as e:
         print(f"Scene {i}: Commons lookup failed ({e}); trying disclosed non-literal AI illustration.")
         path=out/"assets"/f"scene-{i:03d}.png"; path.parent.mkdir(parents=True,exist_ok=True)
