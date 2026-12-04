@@ -1,165 +1,155 @@
-"""Generate an English documentary package using GitHub Models and Wikimedia Commons.
-No third-party API keys are required when run inside GitHub Actions with models:read.
-"""
-import argparse
-import json
-import os
-import re
-import sys
-import zipfile
+"""Hybrid documentary media director: Commons photos, illustrative AI images, and sourced charts."""
+import argparse, json, os, re, sys, zipfile
 from pathlib import Path
-
+from urllib.parse import quote
+import math
 import requests
 
-MODEL_URL = os.getenv("GH_MODELS_ENDPOINT", "https://models.github.ai/inference/chat/completions")
-MODEL = os.getenv("GH_MODELS_MODEL", "openai/gpt-4o")
-COMMONS_API = "https://commons.wikimedia.org/w/api.php"
-USER_AGENT = "MichkattDocumentaryPipeline/1.0 (documentary media research)"
+MODEL_URL=os.getenv("GH_MODELS_ENDPOINT","https://models.github.ai/inference/chat/completions")
+MODEL=os.getenv("GH_MODELS_MODEL","openai/gpt-4o")
+COMMONS_API="https://commons.wikimedia.org/w/api.php"
+POLLINATIONS_URL=os.getenv("POLLINATIONS_IMAGE_ENDPOINT","https://image.pollinations.ai/prompt/")
+QUICKCHART_URL="https://quickchart.io/chart"
+HEADERS={"User-Agent":"MichkattDocumentaryPipeline/1.0 (documentary media research)"}
+S=requests.Session()
+S.headers.update(HEADERS)
 
 def ask_director(topic, token):
-    prompt = f"""Create a factual English-language documentary plan about: {topic}
-Return ONLY valid JSON with keys title and scenes.
-Create 6-7 scenes for a 2-3 minute documentary. Each scene must have:
-id, title, narration (professional natural US English, 35-55 words),
-duration_seconds (18-25), subtitle (short readable caption),
-visual_query (searchable subject for historical photographs, maps, institutions,
-economic activity, political events, archival documents or landscapes),
-shot_type, camera_movement, transition.
-Avoid fabricated facts. Use cautious wording for disputed political/economic claims.
-Style: rigorous explanatory visual journalism with original wording."""
-    response = requests.post(
-        MODEL_URL,
-        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
-        json={
-            "model": MODEL,
-            "messages": [
-                {"role": "system", "content": "You are a factual documentary writer and film director. Output strict JSON only."},
-                {"role": "user", "content": prompt},
-            ],
-            "temperature": 0.45,
-        },
-        timeout=150,
-    )
-    response.raise_for_status()
-    content = response.json()["choices"][0]["message"]["content"].strip()
-    content = re.sub(r"^```(?:json)?\s*|```$", "", content, flags=re.I).strip()
-    plan = json.loads(content)
-    if not isinstance(plan.get("scenes"), list) or not plan["scenes"]:
-        raise ValueError("GitHub Models returned no scenes")
+    prompt=f"""Create a factual English documentary about: {topic}
+Return strict JSON with title and scenes. Create 6-7 scenes, 90-180 seconds total.
+Each scene: id,title,narration (35-55 words),duration_seconds (18-25),subtitle,
+visual_query,visual_type,visual_prompt,shot_type,camera_movement,transition.
+visual_type is real_photo, ai_scene, or data_chart.
+Use real_photo for actual people, places, institutions, maps and documented history.
+Use ai_scene only for conceptual/symbolic imagery; never impersonate a real person or event.
+Use data_chart only for specific figures with chart_data containing chart_type (bar/line/doughnut),
+title, labels (2-8), values (same count), dataset_label, data_source_name, data_source_url.
+Never invent figures. If reliable sourced figures are unavailable, do not make a chart.
+For ai_scene, visual_prompt must be a detailed cinematic 16:9 English prompt, no text/logos,
+no recognizable real person. For real_photo, visual_query must be a specific Commons search.
+Use rigorous explanatory visual journalism and cautious wording for disputed claims."""
+    r=S.post(MODEL_URL,headers={"Authorization":f"Bearer {token}","Content-Type":"application/json"},
+      json={"model":MODEL,"messages":[{"role":"system","content":"Factual documentary writer/director. Return strict JSON only."},{"role":"user","content":prompt}],"temperature":0.35},timeout=150)
+    r.raise_for_status()
+    raw=r.json()["choices"][0]["message"]["content"].strip()
+    raw=re.sub(r"^\x60\x60\x60(?:json)?\s*|\x60\x60\x60$","",raw,flags=re.I).strip()
+    plan=json.loads(raw)
+    if not isinstance(plan.get("scenes"),list) or not plan["scenes"]: raise ValueError("No scenes returned")
     return plan
 
-def commons_search(query, limit=20):
-    params = {
-        "action": "query",
-        "format": "json",
-        "generator": "search",
-        "gsrsearch": f"filetype:bitmap {query}",
-        "gsrnamespace": 6,
-        "gsrlimit": limit,
-        "prop": "imageinfo",
-        "iiprop": "url|size|extmetadata",
-        "iiurlwidth": 1920,
-    }
-    response = requests.get(
-        COMMONS_API,
-        params=params,
-        headers={"User-Agent": USER_AGENT},
-        timeout=45,
-    )
-    response.raise_for_status()
-    return response.json().get("query", {}).get("pages", {}).values()
-
 def commons_asset(query):
-    # Broaden search terms progressively; use a global map/earth image as final search fallback.
-    queries = [
-        query,
-        " ".join(query.split()[:4]),
-        "historical map world economy",
-        "world map political",
-        "Earth from space",
-    ]
-    seen = set()
-    for candidate in queries:
-        candidate = candidate.strip()
-        if not candidate or candidate.lower() in seen:
-            continue
-        seen.add(candidate.lower())
-        pages = commons_search(candidate)
-        ranked = []
-        for page in pages:
-            info = (page.get("imageinfo") or [{}])[0]
-            width, height = int(info.get("width", 0)), int(info.get("height", 0))
-            meta = info.get("extmetadata") or {}
-            license_name = re.sub(r"<[^>]+>", "", meta.get("LicenseShortName", {}).get("value", "")).strip()
-            license_url = meta.get("LicenseUrl", {}).get("value", "")
-            image_url = info.get("thumburl") or info.get("url")
-            description_url = info.get("descriptionurl")
-            if not image_url or not description_url or not license_name:
-                continue
-            if width < 1280 or height < 1 or width / height <= 1.35:
-                continue
-            ranked.append((width * height, page, info, license_name, license_url, image_url, description_url))
+    for q in dict.fromkeys([query," ".join(query.split()[:4])]):
+        p={"action":"query","format":"json","generator":"search","gsrsearch":f"filetype:bitmap {q}",
+           "gsrnamespace":6,"gsrlimit":20,"prop":"imageinfo","iiprop":"url|size|extmetadata","iiurlwidth":1920}
+        r=S.get(COMMONS_API,params=p,timeout=45); r.raise_for_status()
+        ranked=[]
+        for page in r.json().get("query",{}).get("pages",{}).values():
+            info=(page.get("imageinfo") or [{}])[0]; meta=info.get("extmetadata") or {}
+            w,h=int(info.get("width",0)),int(info.get("height",0))
+            lic=re.sub(r"<[^>]+>","",meta.get("LicenseShortName",{}).get("value","")).strip()
+            url=info.get("thumburl") or info.get("url"); pageurl=info.get("descriptionurl")
+            if w>=1280 and h>0 and w/h>1.35 and url and pageurl and lic:
+                ranked.append((w*h,page,info,lic,url,pageurl,meta))
         if ranked:
-            ranked.sort(key=lambda item: item[0], reverse=True)
-            _, page, info, license_name, license_url, image_url, description_url = ranked[0]
-            return {
-                "id": str(page.get("pageid") or page.get("title")),
-                "url": image_url,
-                "license": license_name,
-                "license_url": license_url or description_url,
-                "source": "Wikimedia Commons",
-                "source_url": description_url,
-                "title": page.get("title", ""),
-                "width": info.get("width"),
-                "height": info.get("height"),
-                "search_query": candidate,
-            }
-    raise RuntimeError(
-        f"Wikimedia Commons returned no suitable freely licensed landscape image after fallback searches for: {query}"
-    )
+            _,page,info,lic,url,pageurl,meta=max(ranked,key=lambda x:x[0])
+            return {"url":url,"license":lic,"license_url":meta.get("LicenseUrl",{}).get("value") or pageurl,
+              "source":"Wikimedia Commons","source_url":pageurl,"title":page.get("title",""),
+              "width":info.get("width"),"height":info.get("height"),"media_kind":"real_photo"}
+    raise RuntimeError(f"No suitably licensed Commons image for {query}")
+
+def chart_data(scene):
+    d=scene.get("chart_data") or {}
+    labels,values=d.get("labels"),d.get("values")
+    if not isinstance(labels,list) or not isinstance(values,list) or not 2<=len(labels)<=8 or len(labels)!=len(values): return None
+    try: vals=[float(x) for x in values]
+    except (TypeError,ValueError): return None
+    if not all(math.isfinite(x) for x in vals): return None
+    if not str(d.get("data_source_url","")).startswith("https://") or not d.get("data_source_name"): return None
+    kind=d.get("chart_type","bar")
+    if kind not in ("bar","line","doughnut"): kind="bar"
+    return {**d,"labels":[str(x)[:45] for x in labels],"values":vals,"chart_type":kind}
+
+def render_chart(d,path):
+    chart={"type":d["chart_type"],"data":{"labels":d["labels"],"datasets":[{"label":str(d.get("dataset_label") or "Reported value"),
+      "data":d["values"],"backgroundColor":["#315b78","#c28c4b","#54806b","#8c6b91","#b45d50","#6b8299","#9a9a62","#64748b"],
+      "borderColor":"#d9e2ec","borderWidth":2}]},"options":{"responsive":False,"animation":False,
+      "plugins":{"title":{"display":True,"text":str(d.get("title") or "Data comparison"),"color":"#f4f6f8","font":{"size":28}},
+      "legend":{"labels":{"color":"#e8edf2"}}},"scales":{"x":{"ticks":{"color":"#e8edf2"},"grid":{"color":"rgba(255,255,255,.12)"}},
+      "y":{"beginAtZero":True,"ticks":{"color":"#e8edf2"},"grid":{"color":"rgba(255,255,255,.12)"}}}}}
+    if d["chart_type"]=="doughnut": chart["options"].pop("scales",None)
+    r=S.post(QUICKCHART_URL,json={"width":1920,"height":1080,"devicePixelRatio":1,"format":"png",
+      "backgroundColor":"#101820","version":"4","chart":chart},timeout=90)
+    r.raise_for_status()
+    if not r.headers.get("content-type","").startswith("image/"): raise RuntimeError("QuickChart returned non-image data")
+    path.write_bytes(r.content)
+    if path.stat().st_size<1024: raise RuntimeError("QuickChart returned an empty image")
+
+def generate_ai(prompt,path):
+    if not prompt or len(prompt.strip())<20: raise ValueError("AI scene needs a detailed visual_prompt")
+    url=POLLINATIONS_URL.rstrip("/")+"/"+quote(prompt.strip(),safe="")
+    last=None
+    for _ in range(2):
+        try:
+            r=S.get(url,params={"width":1920,"height":1080,"nologo":"true","safe":"true"},timeout=210)
+            r.raise_for_status()
+            if not r.headers.get("content-type","").lower().startswith("image/"): raise RuntimeError("Pollinations did not return an image")
+            path.write_bytes(r.content)
+            if path.stat().st_size<1024: raise RuntimeError("Pollinations returned an empty image")
+            return
+        except Exception as e: last=e
+    raise RuntimeError(f"Pollinations legacy no-key endpoint unavailable or rejected request: {last}")
+
+def make_asset(scene,i,out):
+    kind=scene.get("visual_type","real_photo")
+    sid=str(scene.get("id") or i)
+    if kind=="data_chart":
+        d=chart_data(scene)
+        if d:
+            path=out/"assets"/f"scene-{i:03d}.png"; path.parent.mkdir(parents=True,exist_ok=True); render_chart(d,path)
+            scene["visual_type"]="data_chart"; scene["chart_source"]={"name":d["data_source_name"],"url":d["data_source_url"]}
+            return {"id":sid,"local_path":f"assets/{path.name}","source":"QuickChart rendered chart",
+              "license":"Generated visualization; underlying data attribution required","source_url":d["data_source_url"],"media_kind":"data_chart"}
+        print(f"Scene {i}: invalid/missing sourced chart data; using AI illustration.")
+        kind="ai_scene"
+    if kind=="ai_scene":
+        path=out/"assets"/f"scene-{i:03d}.png"; path.parent.mkdir(parents=True,exist_ok=True)
+        generate_ai(scene.get("visual_prompt") or scene.get("visual_query") or scene.get("title"),path)
+        scene["visual_type"]="ai_scene"; scene["visual_disclosure"]="AI-generated illustration; not archival footage"
+        return {"id":sid,"local_path":f"assets/{path.name}","source":"Pollinations AI image generation",
+          "license":"Provider terms apply; verify usage rights before commercial publication",
+          "source_url":"https://pollinations.ai/","media_kind":"ai_scene"}
+    query=scene.get("visual_query") or scene.get("title") or "documentary subject"
+    try:
+        asset=commons_asset(query); asset["id"]=sid; scene["visual_type"]="real_photo"; return asset
+    except Exception as e:
+        print(f"Scene {i}: Commons lookup failed ({e}); trying disclosed non-literal AI illustration.")
+        path=out/"assets"/f"scene-{i:03d}.png"; path.parent.mkdir(parents=True,exist_ok=True)
+        prompt="Non-literal editorial documentary illustration about "+query+". No recognizable real people, no logos, no claim to depict an actual event. Cinematic 16:9 wide composition."
+        generate_ai(prompt,path)
+        scene["visual_type"]="ai_scene"; scene["visual_disclosure"]="AI-generated non-literal illustration; not a real archival image"
+        return {"id":sid,"local_path":f"assets/{path.name}","source":"Pollinations AI image generation fallback",
+          "license":"Provider terms apply; verify usage rights before commercial publication","source_url":"https://pollinations.ai/"}
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--topic", required=True)
-    parser.add_argument("--output", default="generated-package")
-    args = parser.parse_args()
+    ap=argparse.ArgumentParser(); ap.add_argument("--topic",required=True); ap.add_argument("--output",default="generated-package"); a=ap.parse_args()
+    token=os.getenv("GH_MODELS_TOKEN") or os.getenv("GITHUB_TOKEN")
+    if not token: sys.exit("Missing GitHub Actions GITHUB_TOKEN; workflow requires models: read.")
+    plan=ask_director(a.topic,token); scenes=plan["scenes"]
+    if len(scenes)<4: raise SystemExit("Director must return at least 4 scenes.")
+    total=sum(float(s.get("duration_seconds",0)) for s in scenes)
+    if not 90<=total<=180: raise SystemExit(f"Documentary duration {total:.1f}s is outside 90-180s.")
+    out=Path(a.output); out.mkdir(parents=True,exist_ok=True); assets=[]; mix={"real_photo":0,"ai_scene":0,"data_chart":0}
+    for i,scene in enumerate(scenes,1):
+        asset=make_asset(scene,i,out); scene["asset_id"]=asset["id"]
+        scene["visual_query"]=scene.get("visual_query") or scene.get("title") or a.topic
+        mix[scene["visual_type"]]+=1; assets.append(asset)
+        print(f"Scene {i}: {scene['visual_type']} | {asset.get('title',scene.get('title','visual'))}")
+    (out/"director_blueprint.json").write_text(json.dumps(plan,ensure_ascii=False,indent=2),encoding="utf-8")
+    (out/"asset_manifest.json").write_text(json.dumps({"assets":assets},ensure_ascii=False,indent=2),encoding="utf-8")
+    with zipfile.ZipFile("documentary-package.zip","w",zipfile.ZIP_DEFLATED) as z:
+        z.write(out/"director_blueprint.json","director_blueprint.json"); z.write(out/"asset_manifest.json","asset_manifest.json")
+        if (out/"assets").exists():
+            for p in sorted((out/"assets").glob("*")): z.write(p,f"assets/{p.name}")
+    print(f"Created documentary-package.zip: {len(assets)} scenes; media mix={mix}")
 
-    token = os.getenv("GH_MODELS_TOKEN") or os.getenv("GITHUB_TOKEN")
-    if not token:
-        sys.exit("Missing GitHub Actions GITHUB_TOKEN; workflow requires models: read.")
-
-    plan = ask_director(args.topic, token)
-    scenes = plan["scenes"]
-    if len(scenes) < 4:
-        raise SystemExit("Director must return at least 4 scenes.")
-    total = sum(float(scene.get("duration_seconds", 0)) for scene in scenes)
-    if total > 180:
-        raise SystemExit(f"Director plan is {total:.1f}s; maximum is 180s.")
-    if total < 90:
-        raise SystemExit(f"Director plan is only {total:.1f}s; expected at least 90s.")
-
-    assets = []
-    for index, scene in enumerate(scenes, 1):
-        query = scene.get("visual_query") or scene.get("title") or args.topic
-        asset = commons_asset(query)
-        asset["id"] = str(scene.get("id") or index)
-        scene["asset_id"] = asset["id"]
-        scene["visual_query"] = query
-        assets.append(asset)
-        print(f"Scene {index}: Wikimedia Commons match: {asset['title']} ({asset['license']})")
-
-    output = Path(args.output)
-    output.mkdir(parents=True, exist_ok=True)
-    (output / "director_blueprint.json").write_text(
-        json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
-    (output / "asset_manifest.json").write_text(
-        json.dumps({"assets": assets}, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
-    with zipfile.ZipFile("documentary-package.zip", "w", zipfile.ZIP_DEFLATED) as archive:
-        archive.write(output / "director_blueprint.json", "director_blueprint.json")
-        archive.write(output / "asset_manifest.json", "asset_manifest.json")
-    print(f"Created documentary-package.zip with {len(assets)} Wikimedia Commons assets.")
-
-if __name__ == "__main__":
-    main()
+if __name__=="__main__": main()
