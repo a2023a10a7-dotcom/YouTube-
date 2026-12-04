@@ -242,17 +242,35 @@ jobs:
         run: node src/zip-production.mjs
       - name: Render documentary with Remotion
         run: npm run render:project
+      - name: Create Telegram-sized 720p delivery copy
+        run: |
+          set -euo pipefail
+          ffmpeg -y -i out/documentary.mp4 \
+            -vf "scale=1280:720:force_original_aspect_ratio=decrease:force_divisible_by=2" \
+            -c:v libx264 -preset slow -b:v 1050k -maxrate 1050k -bufsize 2100k \
+            -pix_fmt yuv420p -c:a aac -b:a 96k -movflags +faststart \
+            out/documentary-telegram.mp4
+          test -s out/documentary-telegram.mp4
+          SIZE=$(stat -c%s out/documentary-telegram.mp4)
+          echo "Telegram delivery copy: ${SIZE} bytes"
+          if [ "$SIZE" -gt 49000000 ]; then
+            echo "::error::Telegram delivery copy exceeds safe 49 MB limit"
+            exit 1
+          fi
       - name: Validate project assets and MP4 integrity
         run: |
           npm run qa:render
           ffmpeg -v error -i out/documentary.mp4 -f null -
+          ffmpeg -v error -i out/documentary-telegram.mp4 -f null -
           test -s out/documentary.mp4
+          test -s out/documentary-telegram.mp4
       - name: Upload verified MP4 and production report
         uses: actions/upload-artifact@v4
         with:
           name: michkatt-documentary-mp4
           path: |
             out/documentary.mp4
+            out/documentary-telegram.mp4
             public/project/QA-REPORT.json
             public/project/blueprint.json
             public/project/props.json
@@ -267,7 +285,7 @@ jobs:
           test -n "$TELEGRAM_BOT_TOKEN" || { echo "::error::Missing TELEGRAM_BOT_TOKEN repository secret"; exit 1; }
           curl --retry 5 --retry-all-errors --retry-delay 2 -fsS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendVideo" \
             -F "chat_id=${CHAT_ID}" \
-            -F "video=@out/documentary.mp4" \
+            -F "video=@out/documentary-telegram.mp4" \
             -F "caption=اكتمل إنتاج وثائقي الأمازون عبر Remotion واجتاز فحص MP4."
       - name: Report production failure to Telegram
         if: ${{ failure() }}
