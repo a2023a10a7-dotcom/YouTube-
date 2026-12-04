@@ -1,4 +1,4 @@
-name: Documentary production
+name: Documentary production smoke test and production
 on:
   push:
     branches: [main]
