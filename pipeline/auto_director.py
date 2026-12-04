@@ -161,8 +161,20 @@ def main():
     ap=argparse.ArgumentParser(); ap.add_argument("--topic",required=True); ap.add_argument("--output",default="generated-package"); a=ap.parse_args()
     plan=ask_director(a.topic); scenes=plan["scenes"]
     if len(scenes)<4: raise SystemExit("Director must return at least 4 scenes.")
-    total=sum(float(s.get("duration_seconds",0)) for s in scenes)
-    if not 90<=total<=180: raise SystemExit(f"Documentary duration {total:.1f}s is outside 90-180s.")
+    # Local models may ignore the requested duration or return values in the wrong scale.
+    # Normalize scene lengths to a <=180s documentary before asset generation.
+    try:
+        raw_durations=[float(s.get("duration_seconds",20)) for s in scenes]
+    except (TypeError,ValueError):
+        raw_durations=[]
+    total=sum(raw_durations)
+    if len(raw_durations)!=len(scenes) or any(not math.isfinite(x) or x<=0 for x in raw_durations) or not 90<=total<=180:
+        target=max(90,min(175,20*len(scenes)))
+        per_scene=max(18,min(25,round(target/len(scenes))))
+        for scene in scenes:
+            scene["duration_seconds"]=per_scene
+        total=sum(float(s["duration_seconds"]) for s in scenes)
+        print(f"Normalized model scene durations to {total:.1f}s total.")
     out=Path(a.output); out.mkdir(parents=True,exist_ok=True); assets=[]; mix={"real_photo":0,"ai_scene":0,"data_chart":0}
     for i,scene in enumerate(scenes,1):
         asset=make_asset(scene,i,out); scene["asset_id"]=asset["id"]
