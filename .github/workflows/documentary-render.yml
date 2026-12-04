@@ -25,9 +25,18 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Install required media tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg zip
       - name: Verify FFmpeg and ZIP tools
         run: |
+          set -euo pipefail
+          command -v ffmpeg
+          command -v ffprobe
           ffmpeg -version
+          ffprobe -version
           zip -v
       - name: Validate and download supplied documentary package
         if: ${{ inputs.package_url != '' }}
