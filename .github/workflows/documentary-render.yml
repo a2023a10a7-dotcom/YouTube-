@@ -1,5 +1,9 @@
 name: Documentary production
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/documentary-render.yml"
   workflow_dispatch:
     inputs:
       package_url:
