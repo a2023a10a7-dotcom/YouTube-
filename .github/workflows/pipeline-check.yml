@@ -24,11 +24,11 @@ jobs:
       - name: Install pipeline dependencies
         run: python -m pip install requests edge-tts
       - name: Compile pipeline modules
-        run: python -m py_compile pipeline/director.py pipeline/media_matcher.py pipeline/audio_subtitles.py pipeline/prepare.py
+        run: python -m py_compile pipeline/auto_director.py pipeline/director.py pipeline/media_matcher.py pipeline/audio_subtitles.py pipeline/prepare.py
       - name: Test director normalization and asset provenance checks
         run: |
           python - <<'PY'
-          from pipeline.director import load_plan
+          from pipeline.auto_director import chart_data\n          from pipeline.director import load_plan
           from pipeline.media_matcher import match_assets
           from pathlib import Path
           import json, tempfile
@@ -53,5 +53,7 @@ jobs:
                   pass
               else:
                   raise AssertionError("Local assets must also carry provenance")
+          assert chart_data({"chart_data":{"labels":["A","B"],"values":[12,18],"data_source_name":"Test source","data_source_url":"https://example.com/data"}}) is not None
+          assert chart_data({"chart_data":{"labels":["A","B"],"values":[12,18]}}) is None
           print("Pipeline unit checks passed")
           PY
