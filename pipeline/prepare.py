@@ -1,11 +1,11 @@
-"""Documentary pipeline entry point: director -> media matching -> voice/subtitles -> Remotion data."""
-import json, sys, zipfile
+"""Prepare a validated ZIP package for the Remotion renderer."""
+import json, sys, zipfile, shutil
 from pathlib import Path
+from urllib.parse import urlparse
 import requests
 from director import load_plan
 from media_matcher import match_assets
 from audio_subtitles import make_audio_and_srt
-
 ROOT=Path(__file__).resolve().parents[1]
 ENGINE=ROOT/"documentary-engine"; PUBLIC=ENGINE/"public"; WORK=ROOT/"pipeline-work"
 PUBLIC.mkdir(parents=True,exist_ok=True); WORK.mkdir(parents=True,exist_ok=True)
@@ -13,42 +13,37 @@ archive=Path(sys.argv[1])
 with zipfile.ZipFile(archive) as z:
     for info in z.infolist():
         target=(WORK/info.filename).resolve()
-        if not str(target).startswith(str(WORK.resolve())+str(Path("/"))):
-            raise SystemExit("Unsafe ZIP path detected")
+        if not str(target).startswith(str(WORK.resolve())+str(Path("/"))): raise SystemExit("Unsafe ZIP path detected")
         if not info.is_dir():
             target.parent.mkdir(parents=True,exist_ok=True)
-            with z.open(info) as src, open(target,"wb") as dst:
-                while True:
-                    chunk=src.read(1024*1024)
-                    if not chunk: break
-                    dst.write(chunk)
+            with z.open(info) as src, open(target,"wb") as dst: shutil.copyfileobj(src,dst,1024*1024)
 blue,scenes=load_plan(WORK)
 manifest_files=list(WORK.rglob("asset_manifest.json"))
 if not manifest_files: raise SystemExit("ZIP must include asset_manifest.json")
 manifest=json.loads(manifest_files[0].read_text(encoding="utf-8"))
 matches=match_assets(scenes,manifest)
 media_dir=PUBLIC/"media"; media_dir.mkdir(parents=True,exist_ok=True)
-for i,(scene,(url,asset)) in enumerate(zip(scenes,matches)):
-    response=requests.get(url,stream=True,timeout=90,headers={"User-Agent":"Michkatt-Documentary-Pipeline/1.0"})
-    response.raise_for_status()
-    ctype=response.headers.get("content-type","").lower()
-    ext=Path(url.split("?")[0]).suffix.lower()
-    if ext not in (".mp4",".mov",".webm",".jpg",".jpeg",".png",".webp"):
-        ext=".jpg" if "image/" in ctype else ".mp4"
-    name=f"scene-{i+1:03d}{ext}"; dest=media_dir/name
-    with open(dest,"wb") as f:
-        for chunk in response.iter_content(1024*1024):
-            if chunk: f.write(chunk)
-    if dest.stat().st_size<1024: raise SystemExit(f"Scene {i+1}: downloaded asset is empty/too small")
-    scene["media_file"]=f"media/{name}"
-    scene["media_type"]="image" if ext in (".jpg",".jpeg",".png",".webp") else "video"
+for i,(scene,(source,asset)) in enumerate(zip(scenes,matches)):
+    if asset.get("local_path") and source==asset["local_path"]:
+        candidate=(WORK/source).resolve()
+        if not str(candidate).startswith(str(WORK.resolve())+str(Path("/"))) or not candidate.is_file(): raise SystemExit(f"Scene {i+1}: local_path must reference a file inside the ZIP")
+        ext=candidate.suffix.lower(); dest=media_dir/f"scene-{i+1:03d}{ext}"; shutil.copyfile(candidate,dest)
+    else:
+        response=requests.get(source,stream=True,timeout=90,headers={"User-Agent":"Michkatt-Documentary-Pipeline/1.0"}); response.raise_for_status()
+        ctype=response.headers.get("content-type","").lower(); ext=Path(urlparse(source).path).suffix.lower()
+        if ext not in (".mp4",".mov",".webm",".jpg",".jpeg",".png",".webp"): ext=".jpg" if "image/" in ctype else ".mp4"
+        dest=media_dir/f"scene-{i+1:03d}{ext}"
+        with open(dest,"wb") as f:
+            for chunk in response.iter_content(1024*1024):
+                if chunk: f.write(chunk)
+    if not dest.is_file() or dest.stat().st_size<128: raise SystemExit(f"Scene {i+1}: media file is empty/too small")
+    scene["media_file"]=f"media/{dest.name}"; scene["media_type"]="image" if ext in (".jpg",".jpeg",".png",".webp") else "video"
 make_audio_and_srt(scenes,PUBLIC)
-music_url=blue.get("music_url") or manifest.get("music_url")
-music_file=None
+music_url=blue.get("music_url") or manifest.get("music_url"); music_file=None
 if music_url:
-    r=requests.get(music_url,timeout=90); r.raise_for_status()
-    (PUBLIC/"audio").mkdir(exist_ok=True); (PUBLIC/"audio/music.mp3").write_bytes(r.content)
-    music_file="audio/music.mp3"
+    u=urlparse(music_url)
+    if u.scheme!="https" or not u.netloc or not (blue.get("music_license") or manifest.get("music_license") or manifest.get("music_source")): raise SystemExit("Background music requires an HTTPS URL and license/source metadata")
+    r=requests.get(music_url,timeout=90); r.raise_for_status(); (PUBLIC/"audio").mkdir(exist_ok=True); (PUBLIC/"audio/music.mp3").write_bytes(r.content); music_file="audio/music.mp3"
 payload={"scenes":scenes,"music_file":music_file,"fps":30}
 (PUBLIC/"production.json").write_text(json.dumps(payload,ensure_ascii=False),encoding="utf-8")
-print(f"Pipeline prepared {len(scenes)} scenes; Edge-TTS={'enabled' if any(s.get('voice_file') for s in scenes) else 'disabled'}; subtitles={PUBLIC/'subtitles.srt'}")
+print(f"Pipeline prepared {len(scenes)} scenes; Edge-TTS={'enabled' if any(s.get('voice_file') for s in scenes) else 'disabled'}")
