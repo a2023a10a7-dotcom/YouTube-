@@ -74,7 +74,7 @@ jobs:
           curl --silent --fail http://127.0.0.1:11434/api/tags >/dev/null || { cat /tmp/ollama.log; exit 1; }
           ollama pull "$OLLAMA_MODEL"
       - name: Generate hybrid director plan with Commons, AI illustrations and sourced charts
-        if: ${{ inputs.package_url == '' && inputs.topic != '' }}
+        if: ${{ github.event_name == 'push' || (inputs.package_url == '' && inputs.topic != '') }}
         env:
           TOPIC: ${{ inputs.topic || 'How US Inflation and Federal Reserve Interest Rates Reshaped the Global Economy' }}
           OLLAMA_MODEL: qwen2.5:3b
