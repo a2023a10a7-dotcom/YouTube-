@@ -37,17 +37,17 @@ async function localizeAsset(asset,root,index){
   if(cached)return cached;
   const res=await fetchWithRetry(raw);
   const ext=extname(new URL(raw).pathname)||".mp4";
-  const name="asset-"+index+ext;const path=resolve("public/assets",name);
-  await mkdir("public/assets",{recursive:true});await writeFile(path,Buffer.from(await res.arrayBuffer()));
-  const localized={path,publicPath:"/assets/"+name};downloadedUrlCache.set(String(raw),localized);
+  const name="asset-"+index+ext;const path=resolve("public",name);
+  await mkdir("public",{recursive:true});await writeFile(path,Buffer.from(await res.arrayBuffer()));
+  const localized={path,publicPath:"/"+name};downloadedUrlCache.set(String(raw),localized);
   return localized;
  }
  const candidates=[resolve(root,String(raw)),resolve(root,basename(String(raw))),resolve(String(raw))];
  for(const p of candidates)if(await exists(p)){
-  await mkdir("public/assets",{recursive:true});
-  const name="zip-"+index+extname(p);const target=resolve("public/assets",name);
+  await mkdir("public",{recursive:true});
+  const name="zip-"+index+extname(p);const target=resolve("public",name);
   if(p!==target)await copyFile(p,target);
-  return {path:target,publicPath:"/assets/"+name};
+  return {path:target,publicPath:"/"+name};
  }
  return null;
 }
@@ -58,11 +58,11 @@ function cuesFromNarration(text,duration){
  return parts.map(part=>{const start=duration*cursor/total;cursor+=part.trim().length;return {startSeconds:start,endSeconds:duration*cursor/total,text:part.trim()};}).filter(x=>x.text);
 }
 async function voice(text,id){
- const path=resolve("public/assets","narration-"+id+".wav");
+ const path=resolve("public","narration-"+id+".wav");
  const child=spawn("espeak-ng",["-v","en-us","-s","155","-w",path,String(text)],{stdio:"inherit"});
  const code=await new Promise((ok,fail)=>{child.on("error",fail);child.on("close",ok)});
  if(code!==0||!(await exists(path)))throw new Error("Local espeak-ng narration failed for scene "+id);
- return {path,publicPath:"/assets/"+basename(path)};
+ return {path,publicPath:"/"+basename(path)};
 }
 
 async function acquireCommons(query,index,preferVideo=true){
@@ -90,13 +90,13 @@ async function acquireCommons(query,index,preferVideo=true){
  } if(!selected)return null;
  const ext=extname(new URL(selected.info.url).pathname)|| (String(selected.info.mime).startsWith("video/")?".webm":".jpg");
  const name="commons-"+index+ext;
- const path=resolve("public/assets",name);
+ const path=resolve("public",name);
  const download=await fetchWithRetry(selected.info.url);
- await mkdir("public/assets",{recursive:true});
+ await mkdir("public",{recursive:true});
  await writeFile(path,Buffer.from(await download.arrayBuffer()));
  const license=licenseName(selected)||"License not identified";
  const artist=String(selected.meta.Artist?.value??"").replace(/<[^>]+>/g,"").trim();
- return {path,publicPath:"/assets/"+name,asset:{assetId:"commons-"+index,source:"Wikimedia Commons",sourceUrl:"https://commons.wikimedia.org/wiki/"+encodeURIComponent(selected.page.title.replace(/ /g,"_")),creator:artist,licenseReference:license+" — "+String(selected.meta.LicenseUrl?.value??"https://commons.wikimedia.org/wiki/Commons:Licensing"),localPath:path,publicPath:"/assets/"+name,mimeType:selected.info.mime}};
+ return {path,publicPath:"/"+name,asset:{assetId:"commons-"+index,source:"Wikimedia Commons",sourceUrl:"https://commons.wikimedia.org/wiki/"+encodeURIComponent(selected.page.title.replace(/ /g,"_")),creator:artist,licenseReference:license+" — "+String(selected.meta.LicenseUrl?.value??"https://commons.wikimedia.org/wiki/Commons:Licensing"),localPath:path,publicPath:"/"+name,mimeType:selected.info.mime}};
 }
 
 const root="extracted";
@@ -106,7 +106,7 @@ const scenes=arr(director.scenes??director.blueprint?.scenes);
 if(!scenes.length)throw new Error("director_blueprint.json has no scenes[] array; cannot safely infer a timeline.");
 const listed=arr(manifest.assets??manifest.items??manifest.media??manifest.files??manifest);
 const assets=[],renderScenes=[];
-await mkdir("public/project",{recursive:true});await mkdir("public/assets",{recursive:true});
+await mkdir("public/project",{recursive:true});await mkdir("public",{recursive:true});
 for(let i=0;i<scenes.length;i++){
  const s=scenes[i],id=String(first(s.id,s.sceneId,"scene-"+(i+1))).replace(/[^a-zA-Z0-9_-]/g,"-");
  const visualQuery=String(first(s.visualQuery,s.visual_query,s.visual?.searchQuery,s.visual?.search_query,s.visual?.query,s.visual?.description,s.visual?.prompt,s.visual?.title,s.visualDescription,s.visual_description,s.title,s.description,"")).trim();
@@ -125,7 +125,7 @@ for(let i=0;i<scenes.length;i++){
   if(commons){media={path:commons.path,publicPath:commons.publicPath};assets.push(commons.asset);}
  }
  if(!media&&visualQuery&&process.env.PEXELS_API_KEY){
-  const got=await acquirePexelsClip({query:visualQuery,apiKey:process.env.PEXELS_API_KEY,outputDirectory:"public/assets"});
+  const got=await acquirePexelsClip({query:visualQuery,apiKey:process.env.PEXELS_API_KEY,outputDirectory:"public"});
   media={path:got.localPath,publicPath:got.publicPath};assets.push(got);
  }
  if(!media)throw new Error("No suitable licensed video/image was found for scene "+id+". Add a licensed media file/URL to asset_manifest.json or configure PEXELS_API_KEY.");
@@ -141,7 +141,7 @@ for(let i=0;i<scenes.length;i++){
  assets.push({assetId:"voice-"+id,source:"Local espeak-ng TTS",sourceUrl:"https://github.com/espeak-ng/espeak-ng",licenseReference:"Review installed voice/data licensing before publication",localPath:spoken.path,publicPath:spoken.publicPath});
 }
 const durationSeconds=renderScenes.reduce((n,s)=>n+s.durationSeconds,0);
-const soundtrack=await generateAmbientScore({durationSeconds,outputPath:"public/assets/original-ambient.wav"});
+const soundtrack=await generateAmbientScore({durationSeconds,outputPath:"public/original-ambient.wav"});
 assets.push({assetId:"original-ambient-score",source:"Original procedural audio",sourceUrl:"https://github.com/a2023a10a7-dotcom/YouTube-",licenseReference:"Generated locally by project; review before publication",localPath:soundtrack.path,publicPath:soundtrack.publicPath});
 const title=String(first(director.title,director.project?.title,"Documentary"));
 const blueprint={title,scenes:renderScenes,assets,soundtrack};

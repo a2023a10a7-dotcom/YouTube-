@@ -161,6 +161,12 @@ jobs:
         env:
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
         run: node src/zip-production.mjs
+      - name: Verify Remotion public assets
+        run: |
+          set -euo pipefail
+          test -s public/asset-0.jpg
+          test -s public/original-ambient.wav
+          find public -maxdepth 2 -type f -printf '%p %s bytes\\n' | sort
       - name: Render documentary with Remotion
         run: npm run render:project
       - name: Validate project assets and MP4 integrity

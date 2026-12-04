@@ -1,7 +1,7 @@
 import {mkdir,writeFile} from "node:fs/promises";
 import {resolve} from "node:path";
 const chordSets=[[146.83,174.61,220.0],[116.54,146.83,174.61],[174.61,220.0,261.63],[130.81,164.81,196.0]];
-export async function generateAmbientScore({durationSeconds,outputPath="public/assets/original-ambient.wav",sampleRate=24000}){
+export async function generateAmbientScore({durationSeconds,outputPath="public/original-ambient.wav",sampleRate=24000}){
  if(!Number.isFinite(durationSeconds)||durationSeconds<5)throw new Error("Ambient score duration must be at least five seconds.");
  const count=Math.floor(durationSeconds*sampleRate),data=Buffer.alloc(count*4);
  const beat=60/72,bar=beat*4;
@@ -30,5 +30,5 @@ export async function generateAmbientScore({durationSeconds,outputPath="public/a
  }
  const header=Buffer.alloc(44);header.write("RIFF",0);header.writeUInt32LE(36+data.length,4);header.write("WAVE",8);header.write("fmt ",12);header.writeUInt32LE(16,16);header.writeUInt16LE(1,20);header.writeUInt16LE(2,22);header.writeUInt32LE(sampleRate,24);header.writeUInt32LE(sampleRate*4,28);header.writeUInt16LE(4,32);header.writeUInt16LE(16,34);header.write("data",36);header.writeUInt32LE(data.length,40);
  const path=resolve(outputPath);await mkdir(resolve(path,".."),{recursive:true});await writeFile(path,Buffer.concat([header,data]));
- return {path,publicPath:"/assets/"+path.split(/[\\/]/).pop(),durationSeconds,sampleRate,channels:2,bytes:header.length+data.length,composition:"Original synthesized ambient pad progression; no third-party music"};
+ return {path,publicPath:"/"+path.split(/[\\/]/).pop(),durationSeconds,sampleRate,channels:2,bytes:header.length+data.length,composition:"Original synthesized ambient pad progression; no third-party music"};
 }
