@@ -30,11 +30,11 @@
     {
       "assetId": "amazon-04",
       "sceneId": "amazon-04",
-      "url": "https://upload.wikimedia.org/wikipedia/commons/8/87/Deforestation_in_Brazil_-_2016-06-20_%2848587170276%29.jpg",
-      "source": "Wikimedia Commons / Sentinel Hub",
-      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Deforestation_in_Brazil_-_2016-06-20_(48587170276).jpg",
-      "creator": "Sentinel Hub",
-      "licenseReference": "CC BY 2.0"
+      "url": "https://upload.wikimedia.org/wikipedia/commons/3/34/Amazon_deforestation_20000730.jpg",
+      "source": "Wikimedia Commons / NASA Earth Observatory",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Amazon_deforestation_20000730.jpg",
+      "creator": "NASA",
+      "licenseReference": "Public Domain (NASA U.S. government work)"
     },
     {
       "assetId": "amazon-05",
