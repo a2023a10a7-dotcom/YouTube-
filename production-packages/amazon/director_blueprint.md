@@ -17,4 +17,4 @@ Six scenes, 300 seconds total. Cinematic documentary language: aerial establishi
 - 80–135: THE WATER CYCLE — Amazon rainforest canopy rain clouds aerial river vapor
 - 135–205: UNDER PRESSURE — Amazon rainforest deforestation aerial clearcut fire smoke satellite view
 - 205–260: THE FIGHT TO PROTECT — Amazon Indigenous community forest guardians reforestation restoration
-- 260–300: A FUTURE STILL UNWRITTEN — Amazon rainforest sunset river aerial intact canopy
+- 260–300: A FUTURE STILL UNWRITTEN — Amazon rainforest aerial river winding through intact green canopy
