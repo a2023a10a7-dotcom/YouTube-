@@ -1,0 +1,59 @@
+{
+  "title": "AIRBUS: Engineering the Future of Flight",
+  "language": "en",
+  "voice": "en-US-ChristopherNeural",
+  "scenes": [
+    {
+      "id": "scene-01",
+      "title": "A New Era of Aviation",
+      "duration_seconds": 18,
+      "narration": "For more than half a century, Airbus has helped reshape the way the world flies. Its aircraft connect continents, carry millions of passengers, and push the boundaries of engineering.",
+      "subtitle": "A new era in commercial aviation",
+      "shots": [
+        {
+          "id": "shot-01",
+          "asset_id": "airbus-factory",
+          "shot_type": "establishing",
+          "camera_movement": "slow push-in",
+          "transition": "crossfade",
+          "visual_disclosure": ""
+        }
+      ]
+    },
+    {
+      "id": "scene-02",
+      "title": "The Aircraft",
+      "duration_seconds": 18,
+      "narration": "Every aircraft is the result of thousands of design decisions, from aerodynamic wings to advanced flight systems. Precision engineering turns these ideas into machines built for the demands of modern travel.",
+      "subtitle": "Engineering at every scale",
+      "shots": [
+        {
+          "id": "shot-02",
+          "asset_id": "airbus-takeoff",
+          "shot_type": "action",
+          "camera_movement": "slow pan",
+          "transition": "crossfade"
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "airbus-factory",
+      "url": "https://YOUR-DIRECT-MEDIA-URL/factory.jpg",
+      "source": "Wikimedia Commons file page URL",
+      "license": "Add exact license and attribution"
+    },
+    {
+      "id": "airbus-takeoff",
+      "url": "https://YOUR-DIRECT-MEDIA-URL/takeoff.mp4",
+      "source": "Your selected media source",
+      "license": "Add exact license and attribution"
+    }
+  ],
+  "music": {
+    "url": "https://YOUR-DIRECT-MEDIA-URL/music.mp3",
+    "source": "Music provider",
+    "license": "Add exact music license"
+  }
+}
