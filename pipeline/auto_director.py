@@ -18,9 +18,9 @@ def ask_director(topic):
     """Generate the director blueprint with a local open-weight Ollama model."""
     prompt=f"""Create a factual English documentary about: {topic}
 Return strict JSON with title and scenes. Create 6-7 scenes, 90-180 seconds total.
-Each scene: id,title,narration (35-55 words),duration_seconds (18-25),subtitle,shots (exactly 3).
+Each scene: id,title,narration (35-55 words),duration_seconds (18-25),subtitle (one concise on-screen caption of 6-12 words),shots (exactly 3).
 Each shot: id,visual_type,visual_query (2-4 concrete keywords only),visual_prompt (detailed cinematic editorial-art prompt),shot_type,camera_movement,transition, and optional chart_data.
-visual_type is real_photo, ai_scene, or data_chart. Make the three shots visually distinct and avoid reusing the same subject framing.
+visual_type is real_photo, ai_scene, or data_chart. Make the three shots visually distinct: establish the place, show a specific subject/detail, then show consequence or scale. Do not repeat the same subject framing or reuse the same query in one documentary.
 Use real_photo for actual people, places, institutions, maps and documented history; its search phrase must name the exact subject, not a broad category.
 Use ai_scene only for conceptual/symbolic imagery; never impersonate a real person or event.
 Use data_chart only for specific figures with chart_data containing chart_type (bar/line/doughnut),
@@ -71,7 +71,8 @@ def commons_asset(query, used_urls=None):
            "gsrnamespace":6,"gsrlimit":20,"prop":"imageinfo","iiprop":"url|size|extmetadata","iiurlwidth":1920}
         r=S.get(COMMONS_API,params=p,timeout=45); r.raise_for_status()
         ranked=[]
-        query_terms={t.lower() for t in re.findall(r"[a-z0-9]{3,}",q)}
+        stop={"the","and","for","with","from","into","over","under","about","photo","image","view"}
+        query_terms={t.lower() for t in re.findall(r"[a-z0-9]{3,}",q) if t.lower() not in stop}
         for page in r.json().get("query",{}).get("pages",{}).values():
             info=(page.get("imageinfo") or [{}])[0]; meta=info.get("extmetadata") or {}
             w,h=int(info.get("width",0)),int(info.get("height",0))
@@ -81,11 +82,18 @@ def commons_asset(query, used_urls=None):
             title_terms={t.lower() for t in re.findall(r"[a-z0-9]{3,}",page.get("title",""))}
             description=re.sub(r"<[^>]+>"," ",meta.get("ImageDescription",{}).get("value",""))
             description_terms={t.lower() for t in re.findall(r"[a-z0-9]{3,}",description[:3000])}
-            overlap=len(query_terms & (title_terms | description_terms))
-            if (overlap>=1 and w>=1280 and h>0 and w/h>1.35 and url and pageurl and lic
+            matched=query_terms & (title_terms | description_terms)
+            overlap=len(matched)
+            # Require a meaningful match: one token is not enough for multi-word subjects.
+            # Exact subject phrases in Commons titles are accepted as a strong match.
+            title_norm=re.sub(r"[^a-z0-9]+"," ",page.get("title","").lower())
+            query_norm=" ".join(q.lower().split())
+            exact_phrase=bool(query_norm and query_norm in title_norm)
+            min_matches=1 if len(query_terms)<=1 or exact_phrase else 2
+            if (overlap>=min_matches and w>=1280 and h>0 and w/h>1.35 and url and pageurl and lic
                 and url not in used_urls and info.get("mime","").startswith("image/")):
                 # Subject match dominates resolution; resolution only breaks relevance ties.
-                score=overlap*1000000000 + min(w*h,100000000)
+                score=(overlap*1000000000) + (500000000 if exact_phrase else 0) + min(w*h,100000000)
                 ranked.append((score,page,info,lic,url,pageurl,meta))
         if ranked:
             _,page,info,lic,url,pageurl,meta=max(ranked,key=lambda x:x[0])
