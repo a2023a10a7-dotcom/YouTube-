@@ -1,4 +1,5 @@
 name: Documentary production # [documentary-production]
+# [documentary-production] Trigger after resilient director fallback fix.
 # Production rerun requested after director relevance improvements.
 on:
   workflow_dispatch:
