@@ -8,9 +8,9 @@ def media_duration(path: Path) -> float:
     if value<=0: raise RuntimeError(f"Invalid narration duration: {path}")
     return value
 
-def make_audio_and_srt(scenes, public_dir: Path):
+def make_audio_and_srt(scenes, public_dir: Path, voice: str | None = None):
     audio_dir=public_dir/"audio"; audio_dir.mkdir(parents=True,exist_ok=True)
-    voice=os.getenv("TTS_VOICE","en-US-GuyNeural"); enabled=os.getenv("GENERATE_VOICE","true").lower()=="true"
+    voice=voice or os.getenv("TTS_VOICE","en-US-GuyNeural"); enabled=os.getenv("GENERATE_VOICE","true").lower()=="true"
     elapsed=0.0; srt=[]
     def stamp(sec):
         ms=round(sec*1000); h,ms=divmod(ms,3600000); m,ms=divmod(ms,60000); sec,ms=divmod(ms,1000)
