@@ -19,7 +19,7 @@ def load_plan(root: Path):
                     "visual_url":s.get("visual_url") or s.get("asset_url") or s.get("media_url"),
                     "shot_type":s.get("shot_type"),"camera_movement":s.get("camera_movement"),
                     "visual_disclosure":s.get("visual_disclosure"),"transition":s.get("transition")}]
-        if not shots: raise SystemExit(f"Scene {i+1} has no visual shots")
+        if not shots: shots=[{"id":str(s.get("id") or i+1)}]
         scenes.append({"id":str(s.get("id") or s.get("scene_id") or i+1),
           "title":str(s.get("title") or s.get("name") or ""),"narration":narration,
           "duration_seconds":max(3,min(duration,90)),"subtitle":str(s.get("subtitle") or narration),
