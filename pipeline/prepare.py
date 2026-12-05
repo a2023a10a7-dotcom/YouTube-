@@ -28,35 +28,61 @@ for scene in scenes:
         flat.append(item)
 matches=match_assets(flat,manifest)
 media_dir=PUBLIC/"media"; media_dir.mkdir(parents=True,exist_ok=True)
+# Download each unique source only once. A single asset may be used by
+# several shots; re-fetching it for every shot can trigger Wikimedia HTTP 429.
+import time
+download_cache={}
 k=0
 for scene in scenes:
     for shot in scene["shots"]:
         source,asset=matches[k]; k+=1
-        if asset.get("local_path") and source==asset["local_path"]:
+        cache_key=str(asset.get("id") or source)
+        if cache_key in download_cache:
+            dest,ext=download_cache[cache_key]
+        elif asset.get("local_path") and source==asset["local_path"]:
             candidate=(WORK/source).resolve()
             if not str(candidate).startswith(str(WORK.resolve())+str(Path("/"))) or not candidate.is_file(): raise SystemExit(f"Shot {k}: local_path must reference a file inside ZIP")
-            ext=candidate.suffix.lower(); dest=media_dir/f"shot-{k:03d}{ext}"; shutil.copyfile(candidate,dest)
+            ext=candidate.suffix.lower(); dest=media_dir/f"asset-{len(download_cache)+1:03d}{ext}"; shutil.copyfile(candidate,dest)
+            download_cache[cache_key]=(dest,ext)
         else:
-            response=requests.get(source,stream=True,timeout=90,headers={"User-Agent":"Michkatt-Documentary-Pipeline/1.0"}); response.raise_for_status()
-            final_url=urlparse(response.url)
-            if final_url.scheme!="https": raise SystemExit(f"Shot {k}: redirected away from HTTPS")
-            ctype=response.headers.get("content-type","").split(";",1)[0].strip().lower()
-            if not (ctype.startswith("image/") or ctype.startswith("video/")):
-                raise SystemExit(f"Shot {k}: URL did not return an image/video file (content-type={ctype or 'missing'})")
-            ext=Path(urlparse(response.url).path).suffix.lower()
-            mime_ext={"image/jpeg":".jpg","image/png":".png","image/webp":".webp","image/gif":".gif","video/mp4":".mp4","video/webm":".webm","video/quicktime":".mov"}
-            if ext not in (".mp4",".mov",".webm",".jpg",".jpeg",".png",".webp",".gif"):
-                ext=mime_ext.get(ctype,".mp4" if ctype.startswith("video/") else ".jpg")
-            length=int(response.headers.get("content-length") or 0)
-            if length>50*1024*1024: raise SystemExit(f"Shot {k}: media exceeds 50 MiB")
-            dest=media_dir/f"shot-{k:03d}{ext}"; total=0
-            with open(dest,"wb") as f:
-                for chunk in response.iter_content(1024*1024):
-                    if chunk:
-                        total+=len(chunk)
-                        if total>50*1024*1024: raise SystemExit(f"Shot {k}: media exceeds 50 MiB")
-                        f.write(chunk)
-            if total==0: raise SystemExit(f"Shot {k}: downloaded file is empty")
+            headers={"User-Agent":"Michkatt-Documentary-Pipeline/1.0 (documentary media downloader)"}
+            response=None
+            for attempt in range(6):
+                response=requests.get(source,stream=True,timeout=90,headers=headers)
+                if response.status_code not in (429,500,502,503,504):
+                    break
+                retry_after=response.headers.get("Retry-After")
+                try: wait=max(2,min(90,int(retry_after))) if retry_after else min(90,5*(2**attempt))
+                except ValueError: wait=min(90,5*(2**attempt))
+                status=response.status_code
+                response.close()
+                if attempt==5: raise SystemExit(f"Shot {k}: media host kept returning HTTP {status} after 6 attempts")
+                print(f"Shot {k}: HTTP {status}; retrying in {wait}s (attempt {attempt+1}/6)")
+                time.sleep(wait)
+            try:
+                response.raise_for_status()
+                final_url=urlparse(response.url)
+                if final_url.scheme!="https": raise SystemExit(f"Shot {k}: redirected away from HTTPS")
+                ctype=response.headers.get("content-type","").split(";",1)[0].strip().lower()
+                if not (ctype.startswith("image/") or ctype.startswith("video/")):
+                    raise SystemExit(f"Shot {k}: URL did not return an image/video file (content-type={ctype or 'missing'})")
+                ext=Path(urlparse(response.url).path).suffix.lower()
+                mime_ext={"image/jpeg":".jpg","image/png":".png","image/webp":".webp","image/gif":".gif","video/mp4":".mp4","video/webm":".webm","video/quicktime":".mov"}
+                if ext not in (".mp4",".mov",".webm",".jpg",".jpeg",".png",".webp",".gif"):
+                    ext=mime_ext.get(ctype,".mp4" if ctype.startswith("video/") else ".jpg")
+                length=int(response.headers.get("content-length") or 0)
+                if length>50*1024*1024: raise SystemExit(f"Shot {k}: media exceeds 50 MiB")
+                dest=media_dir/f"asset-{len(download_cache)+1:03d}{ext}"; total=0
+                with open(dest,"wb") as f_out:
+                    for chunk in response.iter_content(1024*1024):
+                        if chunk:
+                            total+=len(chunk)
+                            if total>50*1024*1024: raise SystemExit(f"Shot {k}: media exceeds 50 MiB")
+                            f_out.write(chunk)
+                if total==0: raise SystemExit(f"Shot {k}: downloaded file is empty")
+                download_cache[cache_key]=(dest,ext)
+            finally:
+                response.close()
         if not dest.is_file() or dest.stat().st_size<128: raise SystemExit(f"Shot {k}: media file is empty/too small")
         shot["media_file"]=f"media/{dest.name}"; shot["media_type"]="image" if ext in (".jpg",".jpeg",".png",".webp") else "video"
 make_audio_and_srt(scenes,PUBLIC,voice=blue.get('voice'))
