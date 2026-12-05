@@ -1,33 +1,40 @@
-# Michkatt Telegram video delivery (grammY + Cloudflare Workers)
+# Michkatt Telegram scene intake and video delivery
 
-This Worker is retained only to deliver an already-rendered MP4 to Telegram. It does not accept production briefs, download ZIP packages, render, edit, generate narration, or search for assets.
+The Telegram Worker accepts a private production request from the authorized account and dispatches the documentary workflow.
 
-## Deploy
+## Render from only the media links you provide
 
-1. Deploy this folder as a Cloudflare Worker with Wrangler or the GitHub Actions deployment workflow.
-2. Keep the existing `workers.dev` URL and webhook configuration.
-3. Set these encrypted Worker secrets:
-   - `TELEGRAM_BOT_TOKEN`
-   - `TELEGRAM_WEBHOOK_SECRET`
-   - `SETUP_SECRET`
-   - `GITHUB_TOKEN` (fine-grained token with Actions: read/write)
-   - `ALLOWED_TELEGRAM_USER_ID` (your Telegram numeric user ID)
-4. Keep the variables `WORKER_URL`, `GITHUB_REPOSITORY=a2023a10a7-dotcom/YouTube-`, and `PRODUCTION_BRANCH=main`.
-5. Set the Telegram webhook once at `https://YOUR-WORKER-URL/setup/YOUR-SETUP-SECRET`.
+Send one Telegram message in this exact format:
+
+```text
+/render Documentary title
+Opening shot | https://host.example/direct-image.jpg
+Second shot | https://host.example/direct-video.mp4
+Third shot | https://host.example/another-direct-image.png
+```
+
+- Use one direct HTTPS image/video file URL per line.
+- Optional label before a pipe (`|`) becomes that scene's title.
+- Maximum 20 links per request; each downloaded asset is limited to 50 MiB.
+- The production job downloads only the submitted URLs. It does not run the AI director, search Wikimedia, call Pollinations, or substitute other visuals.
+- The remote URL must respond with an `image/*` or `video/*` content type. Ordinary webpage URLs are not direct media links.
+- Media rights are not independently verified; submit only assets you have permission to use.
+- This URL-only mode makes a visual sequence from your supplied assets. It does not create narration from the links.
 
 ## Send an existing MP4
 
-Host the video at a direct public HTTPS URL ending in `.mp4`, no larger than 50 MB. In the private bot chat, send:
-
 `/sendvideo https://example.com/finished-video.mp4`
 
-The Worker dispatches `.github/workflows/telegram-send-video.yml`. GitHub Actions downloads that existing MP4 and sends it to the requesting Telegram chat.
+This dispatches `.github/workflows/telegram-send-video.yml`.
 
 ## Commands
 
 - `/start`, `/help`: instructions
 - `/status`: bot and authorization status
 - `/whoami`: Telegram user ID
+- `/render <title>\n<label> | <direct media URL>...`: render only supplied scene media
 - `/sendvideo <direct-https-mp4-url>`: deliver an existing video
 
-Never commit bot tokens, webhook secrets, setup secrets, or GitHub tokens to this repository.
+## Deploy
+
+The GitHub Actions workflow `.github/workflows/telegram-worker-check.yml` validates and deploys the Worker on push when `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets are configured. Preserve the existing Worker secrets and webhook URL. Never commit secrets to this repository.
