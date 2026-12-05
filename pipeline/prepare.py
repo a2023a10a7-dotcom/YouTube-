@@ -38,12 +38,25 @@ for scene in scenes:
             ext=candidate.suffix.lower(); dest=media_dir/f"shot-{k:03d}{ext}"; shutil.copyfile(candidate,dest)
         else:
             response=requests.get(source,stream=True,timeout=90,headers={"User-Agent":"Michkatt-Documentary-Pipeline/1.0"}); response.raise_for_status()
-            ctype=response.headers.get("content-type","").lower(); ext=Path(urlparse(source).path).suffix.lower()
-            if ext not in (".mp4",".mov",".webm",".jpg",".jpeg",".png",".webp"): ext=".jpg" if "image/" in ctype else ".mp4"
-            dest=media_dir/f"shot-{k:03d}{ext}"
+            final_url=urlparse(response.url)
+            if final_url.scheme!="https": raise SystemExit(f"Shot {k}: redirected away from HTTPS")
+            ctype=response.headers.get("content-type","").split(";",1)[0].strip().lower()
+            if not (ctype.startswith("image/") or ctype.startswith("video/")):
+                raise SystemExit(f"Shot {k}: URL did not return an image/video file (content-type={ctype or 'missing'})")
+            ext=Path(urlparse(response.url).path).suffix.lower()
+            mime_ext={"image/jpeg":".jpg","image/png":".png","image/webp":".webp","image/gif":".gif","video/mp4":".mp4","video/webm":".webm","video/quicktime":".mov"}
+            if ext not in (".mp4",".mov",".webm",".jpg",".jpeg",".png",".webp",".gif"):
+                ext=mime_ext.get(ctype,".mp4" if ctype.startswith("video/") else ".jpg")
+            length=int(response.headers.get("content-length") or 0)
+            if length>50*1024*1024: raise SystemExit(f"Shot {k}: media exceeds 50 MiB")
+            dest=media_dir/f"shot-{k:03d}{ext}"; total=0
             with open(dest,"wb") as f:
                 for chunk in response.iter_content(1024*1024):
-                    if chunk: f.write(chunk)
+                    if chunk:
+                        total+=len(chunk)
+                        if total>50*1024*1024: raise SystemExit(f"Shot {k}: media exceeds 50 MiB")
+                        f.write(chunk)
+            if total==0: raise SystemExit(f"Shot {k}: downloaded file is empty")
         if not dest.is_file() or dest.stat().st_size<128: raise SystemExit(f"Shot {k}: media file is empty/too small")
         shot["media_file"]=f"media/{dest.name}"; shot["media_type"]="image" if ext in (".jpg",".jpeg",".png",".webp") else "video"
 make_audio_and_srt(scenes,PUBLIC)
