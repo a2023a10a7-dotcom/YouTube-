@@ -24,7 +24,7 @@ jobs:
       - name: Install pipeline dependencies
         run: python -m pip install requests edge-tts
       - name: Compile pipeline modules
-        run: python -m py_compile pipeline/auto_director.py pipeline/director.py pipeline/media_matcher.py pipeline/audio_subtitles.py pipeline/prepare.py pipeline/package_from_urls.py
+        run: python -m py_compile pipeline/auto_director.py pipeline/director.py pipeline/media_matcher.py pipeline/audio_subtitles.py pipeline/prepare.py pipeline/package_from_urls.py pipeline/package_from_spec.py
       - name: Test director normalization and asset provenance checks
         run: |
           python - <<'PY'
@@ -72,5 +72,19 @@ jobs:
                   assert len(blueprint["scenes"])==2
                   assert all(len(s["shots"])==1 and s["narration"]=="" for s in blueprint["scenes"])
           print("Telegram URL-only package test passed")
+          with tempfile.TemporaryDirectory() as d:
+              env=os.environ.copy()
+              spec={"title":"JSON spec test","voice":"en-US-ChristopherNeural",
+                    "assets":[{"id":"a1","url":"https://media.example/scene.jpg","source":"Test source","license":"Test license"}],
+                    "scenes":[{"id":"s1","title":"Opening","duration_seconds":8,"narration":"A complete test narration.","subtitle":"Opening scene","shots":[{"asset_id":"a1","camera_movement":"slow pan","transition":"crossfade"}]}]}
+              env["PRODUCTION_SPEC"]=json.dumps(spec)
+              subprocess.run([sys.executable,str(Path.cwd()/"pipeline/package_from_spec.py")],cwd=d,env=env,check=True)
+              with zipfile.ZipFile(Path(d)/"documentary-package.zip") as z:
+                  manifest=json.loads(z.read("asset_manifest.json"))
+                  blueprint=json.loads(z.read("director_blueprint.json"))
+                  assert manifest["assets"][0]["id"]=="a1"
+                  assert blueprint["scenes"][0]["narration"]=="A complete test narration."
+                  assert blueprint["scenes"][0]["shots"][0]["asset_id"]=="a1"
+          print("Full JSON production package test passed")
           print("Pipeline unit checks passed")
           PY
