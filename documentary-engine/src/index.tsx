@@ -11,7 +11,7 @@ const Documentary:React.FC<Props>=({scenes,music_file,fps})=>{
  const speaking=seq.some(x=>Boolean(x.scene.voice_file)&&frame>=x.from&&frame<x.from+x.duration);
  return <div style={{flex:1,backgroundColor:"#080b10",color:"white",fontFamily:"Arial,sans-serif"}}>
   {seq.map(x=><Sequence key={x.i} from={x.from} durationInFrames={x.duration}><ParagraphLayer scene={x.scene} duration={x.duration} fps={fps}/></Sequence>)}
-  {music_file?<Audio src={staticFile(music_file)} volume={speaking?.035:.11}/>:null}
+  {music_file?<Audio src={staticFile(music_file)} volume={speaking ? 0.035 : 0.11}/>:null}
  </div>;
 };
 const ParagraphLayer:React.FC<{scene:Scene;duration:number;fps:number}>=({scene,duration,fps})=>{
