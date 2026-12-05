@@ -71,13 +71,22 @@ def commons_asset(query, used_urls=None):
            "gsrnamespace":6,"gsrlimit":20,"prop":"imageinfo","iiprop":"url|size|extmetadata","iiurlwidth":1920}
         r=S.get(COMMONS_API,params=p,timeout=45); r.raise_for_status()
         ranked=[]
+        query_terms={t.lower() for t in re.findall(r"[a-z0-9]{3,}",q)}
         for page in r.json().get("query",{}).get("pages",{}).values():
             info=(page.get("imageinfo") or [{}])[0]; meta=info.get("extmetadata") or {}
             w,h=int(info.get("width",0)),int(info.get("height",0))
             lic=re.sub(r"<[^>]+>","",meta.get("LicenseShortName",{}).get("value","")).strip()
             url=info.get("thumburl") or info.get("url"); pageurl=info.get("descriptionurl")
-            if w>=1280 and h>0 and w/h>1.35 and url and pageurl and lic and url not in used_urls and info.get("mime","").startswith("image/"):
-                ranked.append((w*h,page,info,lic,url,pageurl,meta))
+            # Relevance gate: never choose an unrelated photograph just because it is large.
+            title_terms={t.lower() for t in re.findall(r"[a-z0-9]{3,}",page.get("title",""))}
+            description=re.sub(r"<[^>]+>"," ",meta.get("ImageDescription",{}).get("value",""))
+            description_terms={t.lower() for t in re.findall(r"[a-z0-9]{3,}",description[:3000])}
+            overlap=len(query_terms & (title_terms | description_terms))
+            if (overlap>=1 and w>=1280 and h>0 and w/h>1.35 and url and pageurl and lic
+                and url not in used_urls and info.get("mime","").startswith("image/")):
+                # Subject match dominates resolution; resolution only breaks relevance ties.
+                score=overlap*1000000000 + min(w*h,100000000)
+                ranked.append((score,page,info,lic,url,pageurl,meta))
         if ranked:
             _,page,info,lic,url,pageurl,meta=max(ranked,key=lambda x:x[0])
             return {"url":url,"license":lic,"license_url":meta.get("LicenseUrl",{}).get("value") or pageurl,
