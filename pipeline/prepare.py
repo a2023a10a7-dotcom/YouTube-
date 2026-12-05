@@ -1,4 +1,4 @@
-"""Prepare a validated ZIP package for the Remotion renderer."""
+"""Prepare validated paragraph scenes and their independent visual shots."""
 import json, sys, zipfile, shutil
 from pathlib import Path
 from urllib.parse import urlparse
@@ -21,23 +21,31 @@ blue,scenes=load_plan(WORK)
 manifest_files=list(WORK.rglob("asset_manifest.json"))
 if not manifest_files: raise SystemExit("ZIP must include asset_manifest.json")
 manifest=json.loads(manifest_files[0].read_text(encoding="utf-8"))
-matches=match_assets(scenes,manifest)
+flat=[]
+for scene in scenes:
+    for shot in scene["shots"]:
+        item=dict(shot); item["asset_id"]=shot.get("asset_id") or shot.get("media_id")
+        flat.append(item)
+matches=match_assets(flat,manifest)
 media_dir=PUBLIC/"media"; media_dir.mkdir(parents=True,exist_ok=True)
-for i,(scene,(source,asset)) in enumerate(zip(scenes,matches)):
-    if asset.get("local_path") and source==asset["local_path"]:
-        candidate=(WORK/source).resolve()
-        if not str(candidate).startswith(str(WORK.resolve())+str(Path("/"))) or not candidate.is_file(): raise SystemExit(f"Scene {i+1}: local_path must reference a file inside the ZIP")
-        ext=candidate.suffix.lower(); dest=media_dir/f"scene-{i+1:03d}{ext}"; shutil.copyfile(candidate,dest)
-    else:
-        response=requests.get(source,stream=True,timeout=90,headers={"User-Agent":"Michkatt-Documentary-Pipeline/1.0"}); response.raise_for_status()
-        ctype=response.headers.get("content-type","").lower(); ext=Path(urlparse(source).path).suffix.lower()
-        if ext not in (".mp4",".mov",".webm",".jpg",".jpeg",".png",".webp"): ext=".jpg" if "image/" in ctype else ".mp4"
-        dest=media_dir/f"scene-{i+1:03d}{ext}"
-        with open(dest,"wb") as f:
-            for chunk in response.iter_content(1024*1024):
-                if chunk: f.write(chunk)
-    if not dest.is_file() or dest.stat().st_size<128: raise SystemExit(f"Scene {i+1}: media file is empty/too small")
-    scene["media_file"]=f"media/{dest.name}"; scene["media_type"]="image" if ext in (".jpg",".jpeg",".png",".webp") else "video"
+k=0
+for scene in scenes:
+    for shot in scene["shots"]:
+        source,asset=matches[k]; k+=1
+        if asset.get("local_path") and source==asset["local_path"]:
+            candidate=(WORK/source).resolve()
+            if not str(candidate).startswith(str(WORK.resolve())+str(Path("/"))) or not candidate.is_file(): raise SystemExit(f"Shot {k}: local_path must reference a file inside ZIP")
+            ext=candidate.suffix.lower(); dest=media_dir/f"shot-{k:03d}{ext}"; shutil.copyfile(candidate,dest)
+        else:
+            response=requests.get(source,stream=True,timeout=90,headers={"User-Agent":"Michkatt-Documentary-Pipeline/1.0"}); response.raise_for_status()
+            ctype=response.headers.get("content-type","").lower(); ext=Path(urlparse(source).path).suffix.lower()
+            if ext not in (".mp4",".mov",".webm",".jpg",".jpeg",".png",".webp"): ext=".jpg" if "image/" in ctype else ".mp4"
+            dest=media_dir/f"shot-{k:03d}{ext}"
+            with open(dest,"wb") as f:
+                for chunk in response.iter_content(1024*1024):
+                    if chunk: f.write(chunk)
+        if not dest.is_file() or dest.stat().st_size<128: raise SystemExit(f"Shot {k}: media file is empty/too small")
+        shot["media_file"]=f"media/{dest.name}"; shot["media_type"]="image" if ext in (".jpg",".jpeg",".png",".webp") else "video"
 make_audio_and_srt(scenes,PUBLIC)
 music_url=blue.get("music_url") or manifest.get("music_url"); music_file=None
 if music_url:
@@ -46,4 +54,4 @@ if music_url:
     r=requests.get(music_url,timeout=90); r.raise_for_status(); (PUBLIC/"audio").mkdir(exist_ok=True); (PUBLIC/"audio/music.mp3").write_bytes(r.content); music_file="audio/music.mp3"
 payload={"scenes":scenes,"music_file":music_file,"fps":30}
 (PUBLIC/"production.json").write_text(json.dumps(payload,ensure_ascii=False),encoding="utf-8")
-print(f"Pipeline prepared {len(scenes)} scenes; Edge-TTS={'enabled' if any(s.get('voice_file') for s in scenes) else 'disabled'}")
+print(f"Prepared {len(scenes)} narrated paragraphs and {sum(len(s['shots']) for s in scenes)} visual shots.")
