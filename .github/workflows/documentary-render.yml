@@ -17,6 +17,10 @@ on:
         required: true
         default: "8253589285"
         type: string
+      scene_urls:
+        description: "JSON list of direct HTTPS image/video URLs supplied by Telegram; when present, use only these assets"
+        required: false
+        type: string
   push:
     branches: [main]
     paths:
@@ -66,8 +70,14 @@ jobs:
           python -m zipfile -t documentary-package.zip
       - name: Install Python voice and pipeline tools
         run: python -m pip install --upgrade pip requests edge-tts
+      - name: Build package from Telegram-selected scene URLs only
+        if: ${{ inputs.scene_urls != '' }}
+        env:
+          SCENE_URLS: ${{ inputs.scene_urls }}
+          TOPIC: ${{ inputs.topic }}
+        run: python pipeline/package_from_urls.py
       - name: Start local open-source director model (Ollama)
-        if: ${{ github.event_name == 'push' || (inputs.package_url == '' && inputs.topic != '') }}
+        if: ${{ inputs.scene_urls == '' && (github.event_name == 'push' || (inputs.package_url == '' && inputs.topic != '')) }}
         env:
           OLLAMA_MODEL: qwen2.5:3b
         run: |
@@ -90,7 +100,9 @@ jobs:
           OLLAMA_CHAT_URL: http://127.0.0.1:11434/api/chat
         run: |
           set -euo pipefail
-          if [ "$EVENT_NAME" = "push" ] || [ -z "$PACKAGE_URL" ]; then
+          if [ -n "${{ inputs.scene_urls }}" ]; then
+            echo "Using only Telegram-supplied scene URLs; director search is disabled."
+          elif [ "$EVENT_NAME" = "push" ] || [ -z "$PACKAGE_URL" ]; then
             if [ -z "$TOPIC" ]; then TOPIC="$DEFAULT_TOPIC"; fi
             test -n "$TOPIC" || { echo "::error::Enter a documentary topic"; exit 1; }
             echo "Generating documentary: $TOPIC"
@@ -98,8 +110,8 @@ jobs:
           else
             echo "A documentary ZIP was supplied; using its director package."
           fi
-      - name: Create synthetic smoke-test package when no topic or ZIP is supplied
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.package_url == '' && inputs.topic == '' }}
+      - name: Create synthetic smoke-test package when no topic, ZIP or scene URLs are supplied
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.scene_urls == '' && inputs.package_url == '' && inputs.topic == '' }}
         run: |
           set -euo pipefail
           mkdir -p demo-package
