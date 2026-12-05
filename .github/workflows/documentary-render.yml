@@ -18,7 +18,11 @@ on:
         default: "8253589285"
         type: string
       scene_urls:
-        description: "JSON list of direct HTTPS image/video URLs supplied by Telegram; when present, use only these assets"
+        description: "JSON list of direct HTTPS image/video URLs supplied by Telegram"
+        required: false
+        type: string
+      production_spec:
+        description: "Complete JSON documentary specification uploaded to Telegram"
         required: false
         type: string
   push:
@@ -76,8 +80,13 @@ jobs:
           SCENE_URLS: ${{ inputs.scene_urls }}
           TOPIC: ${{ inputs.topic }}
         run: python pipeline/package_from_urls.py
+      - name: Build full documentary package from Telegram JSON file
+        if: ${{ inputs.production_spec != '' }}
+        env:
+          PRODUCTION_SPEC: ${{ inputs.production_spec }}
+        run: python pipeline/package_from_spec.py
       - name: Start local open-source director model (Ollama)
-        if: ${{ inputs.scene_urls == '' && (github.event_name == 'push' || (inputs.package_url == '' && inputs.topic != '')) }}
+        if: ${{ inputs.scene_urls == '' && inputs.production_spec == '' && (github.event_name == 'push' || (inputs.package_url == '' && inputs.topic != '')) }}
         env:
           OLLAMA_MODEL: qwen2.5:3b
         run: |
@@ -91,7 +100,7 @@ jobs:
           curl --silent --fail http://127.0.0.1:11434/api/tags >/dev/null || { cat /tmp/ollama.log; exit 1; }
           ollama pull "$OLLAMA_MODEL"
       - name: Generate hybrid director plan with Commons, AI illustrations and sourced charts
-        if: ${{ inputs.scene_urls == '' && (github.event_name == 'push' || inputs.package_url == '') }}
+        if: ${{ inputs.scene_urls == '' && inputs.production_spec == '' && (github.event_name == 'push' || inputs.package_url == '') }}
         env:
           TOPIC: ${{ inputs.topic }}
           DEFAULT_TOPIC: How US Inflation and Federal Reserve Interest Rates Reshaped the Global Economy
@@ -104,7 +113,7 @@ jobs:
           echo "Generating documentary: $TOPIC"
           python pipeline/auto_director.py --topic "$TOPIC"
       - name: Create synthetic smoke-test package when no topic, ZIP or scene URLs are supplied
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.scene_urls == '' && inputs.package_url == '' && inputs.topic == '' }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.scene_urls == '' && inputs.production_spec == '' && inputs.package_url == '' && inputs.topic == '' }}
         run: |
           set -euo pipefail
           mkdir -p demo-package
@@ -114,7 +123,7 @@ jobs:
           printf '%s' '{"assets":[{"id":"test-1","local_path":"scene-one.mp4","license":"Original synthetic test asset","source":"Generated in this Actions run"},{"id":"test-2","local_path":"scene-two.mp4","license":"Original synthetic test asset","source":"Generated in this Actions run"}]}' > demo-package/asset_manifest.json
           cd demo-package && zip -q ../documentary-package.zip director_blueprint.json asset_manifest.json scene-one.mp4 scene-two.mp4
       - name: Compile-check Python pipeline
-        run: python -m py_compile pipeline/auto_director.py pipeline/prepare.py pipeline/director.py pipeline/media_matcher.py pipeline/audio_subtitles.py
+        run: python -m py_compile pipeline/auto_director.py pipeline/prepare.py pipeline/director.py pipeline/media_matcher.py pipeline/audio_subtitles.py pipeline/package_from_spec.py
       - name: Prepare documentary scenes, voiceover and subtitles
         env:
           TTS_VOICE: ${{ vars.TTS_VOICE || 'en-US-ChristopherNeural' }}
