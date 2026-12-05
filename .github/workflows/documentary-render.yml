@@ -68,7 +68,7 @@ jobs:
       - name: Start local open-source director model (Ollama)
         if: ${{ github.event_name == 'push' || (inputs.package_url == '' && inputs.topic != '') }}
         env:
-          OLLAMA_MODEL: qwen2.5:7b
+          OLLAMA_MODEL: qwen2.5:3b
         run: |
           set -euo pipefail
           curl -fsSL https://ollama.com/install.sh | sh
@@ -85,7 +85,7 @@ jobs:
           PACKAGE_URL: ${{ inputs.package_url }}
           TOPIC: ${{ inputs.topic }}
           DEFAULT_TOPIC: How US Inflation and Federal Reserve Interest Rates Reshaped the Global Economy
-          OLLAMA_MODEL: qwen2.5:7b
+          OLLAMA_MODEL: qwen2.5:3b
           OLLAMA_CHAT_URL: http://127.0.0.1:11434/api/chat
         run: |
           set -euo pipefail
