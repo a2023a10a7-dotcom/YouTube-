@@ -24,7 +24,7 @@ jobs:
       - name: Install pipeline dependencies
         run: python -m pip install requests edge-tts
       - name: Compile pipeline modules
-        run: python -m py_compile pipeline/auto_director.py pipeline/director.py pipeline/media_matcher.py pipeline/audio_subtitles.py pipeline/prepare.py
+        run: python -m py_compile pipeline/auto_director.py pipeline/director.py pipeline/media_matcher.py pipeline/audio_subtitles.py pipeline/prepare.py pipeline/package_from_urls.py
       - name: Test director normalization and asset provenance checks
         run: |
           python - <<'PY'
@@ -56,5 +56,21 @@ jobs:
                   raise AssertionError("Local assets must also carry provenance")
           assert chart_data({"chart_data":{"labels":["A","B"],"values":[12,18],"data_source_name":"Test source","data_source_url":"https://example.com/data"}}) is not None
           assert chart_data({"chart_data":{"labels":["A","B"],"values":[12,18]}}) is None
+          import os, subprocess, sys, zipfile
+          with tempfile.TemporaryDirectory() as d:
+              env=os.environ.copy()
+              env["TOPIC"]="Telegram supplied media test"
+              env["SCENE_URLS"]=json.dumps([
+                  {"label":"Only first","url":"https://media.example/first.jpg"},
+                  {"label":"Only second","url":"https://media.example/second.mp4"}
+              ])
+              subprocess.run([sys.executable,str(Path.cwd()/"pipeline/package_from_urls.py")],cwd=d,env=env,check=True)
+              with zipfile.ZipFile(Path(d)/"documentary-package.zip") as z:
+                  manifest=json.loads(z.read("asset_manifest.json"))
+                  blueprint=json.loads(z.read("director_blueprint.json"))
+                  assert [a["url"] for a in manifest["assets"]]==["https://media.example/first.jpg","https://media.example/second.mp4"]
+                  assert len(blueprint["scenes"])==2
+                  assert all(len(s["shots"])==1 and s["narration"]=="" for s in blueprint["scenes"])
+          print("Telegram URL-only package test passed")
           print("Pipeline unit checks passed")
           PY
