@@ -59,7 +59,7 @@ for scene in scenes:
             if total==0: raise SystemExit(f"Shot {k}: downloaded file is empty")
         if not dest.is_file() or dest.stat().st_size<128: raise SystemExit(f"Shot {k}: media file is empty/too small")
         shot["media_file"]=f"media/{dest.name}"; shot["media_type"]="image" if ext in (".jpg",".jpeg",".png",".webp") else "video"
-make_audio_and_srt(scenes,PUBLIC)
+make_audio_and_srt(scenes,PUBLIC,voice=blue.get('voice'))
 music_url=blue.get("music_url") or manifest.get("music_url"); music_file=None
 if music_url:
     u=urlparse(music_url)
