@@ -14,55 +14,56 @@ HEADERS={"User-Agent":"MichkattDocumentaryPipeline/1.0 (documentary media resear
 S=requests.Session()
 S.headers.update(HEADERS)
 
+def fallback_director_plan(topic):
+    """Safe deterministic fallback with cautious narration and disclosed AI visuals."""
+    beats=[
+      ("The forces at work",f"To understand {topic}, we must look beyond the headline. The story is shaped by decisions, pressures and systems that interact over time. This opening establishes the central question, identifies the forces involved, and explains why the subject matters."),
+      ("How the story began",f"The roots of {topic} lie in developments that built gradually, rather than in one isolated moment. Institutions, people and wider conditions all play a role. The key is to follow the sequence carefully and distinguish documented events from interpretation."),
+      ("The human consequences",f"Behind every large system are people making choices and adapting to change. The effects of {topic} can be explored through everyday life, the pressures facing communities, and the different experiences that broad averages can conceal."),
+      ("The wider impact",f"The consequences of {topic} do not stop at a single place or institution. Connections between governments, organizations and communities can carry local changes outward. This wider view helps explain why the subject continues to attract attention and debate."),
+      ("What happens next",f"The future of {topic} will depend on evidence, decisions and conditions that can still change. There are no simple predictions. What matters is watching the indicators, questioning easy explanations, and understanding the trade-offs behind the choices ahead.")
+    ]
+    visuals=[
+      ["wide cinematic establishing view of the subject","close-up symbolic detail representing the subject","wide conceptual view showing the surrounding system"],
+      ["historical atmosphere representing the origins","editorial illustration of key institutions","symbolic visual showing change over time"],
+      ["everyday people in a realistic public setting","close-up of hands and ordinary objects","wide view of a community adapting to change"],
+      ["connected infrastructure seen from above","documentary view of interconnected systems","wide abstract visualization of global connections"],
+      ["dawn skyline suggesting an uncertain future","close-up of a researcher studying evidence","wide cinematic horizon representing choices ahead"]
+    ]
+    scenes=[]
+    for i,(title,narration) in enumerate(beats):
+        shots=[]
+        for j,description in enumerate(visuals[i]):
+            shots.append({"id":f"fallback-{i+1}-{j+1}","visual_type":"ai_scene","visual_query":"",
+              "visual_prompt":f"Non-literal editorial documentary illustration about {topic}: {description}. Cinematic photorealistic visual journalism, natural lighting, restrained color palette, 16:9 wide frame, no text, no logos, no recognizable real people, do not depict a specific real event.",
+              "shot_type":["establishing","detail","context"][j],
+              "camera_movement":["slow push-in","gentle lateral pan","slow pull-back"][j],"transition":"crossfade"})
+        scenes.append({"id":f"scene-{i+1}","title":title,"narration":narration,"duration_seconds":20,"subtitle":title,"shots":shots})
+    return {"title":topic,"scenes":scenes,"director_mode":"deterministic_fallback",
+      "editorial_note":"Fallback script uses cautious general framing; verify topic-specific facts and sources before publication."}
+
 def ask_director(topic):
-    """Generate the director blueprint with a local open-weight Ollama model."""
+    """Try compact local inference once; never let model latency block production."""
     prompt=f"""Create a factual English documentary about: {topic}
-Return strict JSON with title and scenes. Create 6-7 scenes, 90-180 seconds total.
-Each scene: id,title,narration (35-55 words),duration_seconds (18-25),subtitle (one concise on-screen caption of 6-12 words),shots (exactly 3).
-Each shot: id,visual_type,visual_query (2-4 concrete keywords only),visual_prompt (detailed cinematic editorial-art prompt),shot_type,camera_movement,transition, and optional chart_data.
-visual_type is real_photo, ai_scene, or data_chart. Make the three shots visually distinct: establish the place, show a specific subject/detail, then show consequence or scale. Do not repeat the same subject framing or reuse the same query in one documentary.
-Use real_photo for actual people, places, institutions, maps and documented history; its search phrase must name the exact subject, not a broad category.
-Use ai_scene only for conceptual/symbolic imagery; never impersonate a real person or event.
-Use data_chart only for specific figures with chart_data containing chart_type (bar/line/doughnut),
-title, labels (2-8), values (same count), dataset_label, data_source_name, data_source_url.
-Never invent figures. Only use chart figures when you can name a credible source and exact public HTTPS URL.
-If reliable sourced figures are unavailable, do not make a chart.
-For ai_scene, visual_prompt must be a detailed cinematic 16:9 English prompt, no text/logos,
-no recognizable real person. For real_photo, each shot visual_query must be a precise 2-4 keyword Wikimedia Commons search.
-Use rigorous explanatory visual journalism and cautious wording for disputed claims.
-Return JSON only, with no markdown fences."""
+Return strict JSON with title and exactly 5 scenes, 90-150 seconds total.
+Each scene: id,title,narration (35-50 words),duration_seconds (18-25),subtitle (6-12 words),shots (exactly 3).
+Each shot: id,visual_type,visual_query (2-4 concrete keywords),visual_prompt,shot_type,camera_movement,transition, optional chart_data.
+Use distinct establishing, detail, and context shots. Use real_photo only for identifiable real subjects with precise Commons search terms; use ai_scene for concepts. Never invent chart figures. Only chart with credible named source and exact HTTPS URL. Return JSON only."""
     payload={"model":MODEL,"messages":[
-      {"role":"system","content":"You are a factual documentary writer and director. Return a valid JSON object only."},
-      {"role":"user","content":prompt}],
-      "stream":False,"format":"json","options":{"temperature":0.25,"num_predict":4096}}
-    last_error=None
-    for attempt in range(3):
-        try:
-            r=S.post(MODEL_URL,json=payload,timeout=300)
-            if r.status_code in (429,500,502,503,504):
-                last_error=f"HTTP {r.status_code}: {r.text[:500]}"
-                if attempt<2:
-                    import time; time.sleep(2**attempt); continue
-                raise RuntimeError(f"Local Ollama inference failed: {last_error}")
-            r.raise_for_status()
-            data=r.json()
-            content=(data.get("message") or {}).get("content")
-            if not isinstance(content,str) or not content.strip():
-                raise RuntimeError(f"Ollama returned no message content: {str(data)[:700]}")
-            raw=content.strip()
-            try:
-                plan=json.loads(raw)
-            except ValueError as exc:
-                raise RuntimeError(f"Local model response was not valid JSON: {raw[:700]!r}") from exc
-            if not isinstance(plan.get("scenes"),list) or not plan["scenes"]:
-                raise RuntimeError("Local model returned no documentary scenes")
-            return plan
-        except (requests.RequestException, ValueError) as exc:
-            last_error=f"{type(exc).__name__}: {exc}"
-            if attempt<2:
-                import time; time.sleep(2**attempt); continue
-            raise RuntimeError(f"Local Ollama request failed after 3 attempts: {last_error}") from exc
-    raise RuntimeError(f"Local Ollama inference failed: {last_error}")
+      {"role":"system","content":"You are a factual documentary writer and director. Return valid JSON only."},
+      {"role":"user","content":prompt}],"stream":False,"format":"json",
+      "options":{"temperature":0.25,"num_predict":2048}}
+    try:
+        r=S.post(MODEL_URL,json=payload,timeout=(10,180)); r.raise_for_status()
+        data=r.json(); content=(data.get("message") or {}).get("content")
+        if not isinstance(content,str) or not content.strip(): raise RuntimeError("Ollama returned empty content")
+        plan=json.loads(content.strip())
+        if not isinstance(plan.get("scenes"),list) or len(plan["scenes"])<4: raise RuntimeError("Incomplete director plan")
+        print(f"Director model succeeded: {MODEL}")
+        return plan
+    except Exception as exc:
+        print(f"::warning::Director model unavailable ({type(exc).__name__}: {exc}); using deterministic fallback.")
+        return fallback_director_plan(topic)
 
 def commons_asset(query, used_urls=None):
     used_urls=used_urls or set()
