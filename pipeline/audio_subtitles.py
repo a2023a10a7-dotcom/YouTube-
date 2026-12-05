@@ -1,4 +1,4 @@
-"""Narration audio and subtitle timing measured from rendered voice clips."""
+"""Generate one continuous narration clip per paragraph and subtitle cues."""
 import os, subprocess
 from pathlib import Path
 
@@ -10,25 +10,23 @@ def media_duration(path: Path) -> float:
 
 def make_audio_and_srt(scenes, public_dir: Path):
     audio_dir=public_dir/"audio"; audio_dir.mkdir(parents=True,exist_ok=True)
-    voice=os.getenv("TTS_VOICE","en-US-GuyNeural")
-    enabled=os.getenv("GENERATE_VOICE","true").lower()=="true"
+    voice=os.getenv("TTS_VOICE","en-US-GuyNeural"); enabled=os.getenv("GENERATE_VOICE","true").lower()=="true"
     elapsed=0.0; srt=[]
     def stamp(sec):
         ms=round(sec*1000); h,ms=divmod(ms,3600000); m,ms=divmod(ms,60000); sec,ms=divmod(ms,1000)
         return f"{h:02d}:{m:02d}:{sec:02d},{ms:03d}"
     for i,scene in enumerate(scenes):
-        narration=scene["narration"]
-        duration=float(scene.get("duration_seconds",6))
+        narration=scene.get("narration",""); duration=float(scene.get("duration_seconds",18))
         if narration and enabled:
-            rel=f"audio/voice-{i+1:03d}.mp3"
-            target=public_dir/rel
-            subprocess.run(["edge-tts","--voice",voice,"--rate",os.getenv("TTS_RATE","+0%"),"--text",narration,"--write-media",str(target)],check=True)
-            scene["voice_file"]=rel
-            # Match the shot length to the actual generated speech, with a short visual tail.
-            duration=media_duration(target)+0.5
+            rel=f"audio/paragraph-{i+1:03d}.mp3"; target=public_dir/rel
+            subprocess.run(["edge-tts","--voice",voice,"--rate",os.getenv("TTS_RATE","-3%"),"--text",narration,"--write-media",str(target)],check=True)
+            scene["voice_file"]=rel; speech=media_duration(target); duration=max(duration,speech+0.35)
         scene["duration_seconds"]=round(duration,3)
-        start=elapsed; end=start+duration; elapsed=end
+        start=elapsed; elapsed+=duration
         text=scene.get("subtitle") or narration
-        if text:
-            srt.extend([str(i+1),f"{stamp(start)} --> {stamp(end)}",text,""])
+        if text: srt.extend([str(i+1),f"{stamp(start)} --> {stamp(elapsed)}",text,""])
+        shots=scene.get("shots") or []
+        if shots:
+            each=duration/len(shots)
+            for shot in shots: shot["duration_seconds"]=round(each,3)
     (public_dir/"subtitles.srt").write_text("\n".join(srt),encoding="utf-8")
